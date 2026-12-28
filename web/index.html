@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151923">
+  <meta name="description" content="Convierte y analiza proyectos de FL Studio desde el navegador.">
+  <title>FLP to FLM Converter</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">FL STUDIO PROJECT TOOLS</p>
+        <h1>FLP <span>→</span> FLM</h1>
+        <p class="subtitle">Conversor y herramientas de proyectos, directamente en tu navegador.</p>
+      </div>
+      <span id="engine-status" class="status" role="status">Iniciando motor…</span>
+    </header>
+
+    <section class="panel">
+      <h2>Inspeccionar proyecto FLP</h2>
+      <p>Selecciona un proyecto para comprobar su cabecera. El archivo se procesa localmente.</p>
+      <label class="file-picker">
+        <span>Elegir archivo .flp</span>
+        <input id="flp-file" type="file" accept=".flp,application/octet-stream">
+      </label>
+      <pre id="result" aria-live="polite">Todavía no se seleccionó ningún archivo.</pre>
+    </section>
+
+    <section class="panel legacy">
+      <h2>Conversor V4 original</h2>
+      <p>La versión original se conserva como referencia mientras migramos y verificamos cada función.</p>
+      <a href="../HTML/FLP%20a%20FLM%20Converter%20V4.html">Abrir FLP a FLM Converter V4</a>
+    </section>
+
+    <footer>Los archivos seleccionados no se envían a ningún servidor.</footer>
+  </main>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
