@@ -444,12 +444,18 @@ function parseFLP(b){
     if(e===196&&chan!==null&&!samples.has(chan))samples.set(chan,new TextDecoder("utf-16le").decode(b.slice(i,i+n)).replace(/\0/g,""));
     if(e===233&&n){
       // elementos de la playlist: el tamaño cambia según la versión de FL
-      const size=[80,60,32].find(z=>n%z===0&&Array.from({length:n/z},(_,k)=>d.getUint16(i+k*z+4,true)).every(x=>x===20480));
-      if(!size)throw Error("No reconozco el formato de la playlist de este FLP");
+      // FL Studio 21/24/25 usan 60/80 bytes; FL Studio 26 usa 88.
+      // En formatos antiguos también puede aparecer el marcador en +6 (pattern clip).
+      const size=[88,80,60,32].find(z=>n%z===0&&Array.from({length:n/z},(_,k)=>{
+        const p=i+k*z;
+        return d.getUint16(p+4,true)===20480 ||
+          (z===32&&d.getUint16(p+4,true)===0&&d.getUint16(p+6,true)===20480);
+      }).every(Boolean));
+      if(!size)throw Error("Playlist no compatible: tamaño de evento "+n+" bytes (se admiten registros FL Studio 21–26).");
       for(let p=i;p<i+n;p+=size){const id=d.getUint16(p+6,true);
         items.push({ch:id>20480?null:id,pos:d.getUint32(p,true)/ppq,pat:id>20480?id-20480:null,len:d.getUint32(p+8,true)/ppq,
-          muted:!!(d.getUint16(p+18,true)&0x2000),off:Math.max(0,d.getInt32(p+24,true))/ppq,
-          startMs:id<=20480&&d.getFloat32(p+24,true)>0?d.getFloat32(p+24,true):0})}}
+          muted:!!(d.getUint16(p+18,true)&0x2000),off:size===88?0:Math.max(0,d.getInt32(p+24,true))/ppq,
+          startMs:id<=20480&&size!==88&&d.getFloat32(p+24,true)>0?d.getFloat32(p+24,true):0})}}
     if(e===224){const l=pats.get(pat)||[];
       for(let p=i;p+24<=i+n;p+=24)l.push({slide:!!(d.getUint16(p+4,true)&8),pos:d.getUint32(p,true)/ppq,ch:d.getUint16(p+6,true),len:d.getUint32(p+8,true)/ppq,key:d.getUint16(p+12,true),vel:b[p+21]});
       pats.set(pat,l)}
