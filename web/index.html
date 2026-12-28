@@ -30,10 +30,10 @@ ul{list-style:none;padding:0;margin:0}li{padding:8px 0;border-top:1px solid var(
 #dg label{margin-top:12px}#dgout p{margin:12px 0 0;font-size:14px}#dgout .dgwarn{opacity:.8}.dgdl{display:block;margin-top:12px;padding:14px;border-radius:12px;background:var(--accent);color:#000;font-weight:700;text-align:center;text-decoration:none;word-break:break-word}</style></head><body><main>
 <header><select id="lang" aria-label="Idioma / Language" style="width:auto;float:right;margin:0"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select><h1>FLP <span>→</span> FLM</h1><p>Pasá tus proyectos de FL Studio a FL Studio Mobile.</p></header>
 <section><h2><b>1</b>Elegí tu proyecto</h2>
-<label class="file" id="flpbox"><strong id="flpname">Tocá para elegir un .flp</strong><small id="flphint">El archivo no sale de tu teléfono</small><input type="file" id="f" accept=".flp"></label></section>
+<label class="file" id="flpbox"><strong id="flpname">Tocá para elegir un .flp, .zip o .rar</strong><small id="flphint">El archivo no sale de tu teléfono</small><input type="file" id="f" accept=".flp,.zip,.rar"></label></section>
 <div id="log" role="status"></div>
 <section id="step2" hidden><h2><b>2</b>Revisá las pistas</h2><div id="list"></div>
-<div id="audiobox" hidden><p>Hay audios cortados. Elegí los originales:</p>
+<div id="audiobox" hidden><p>Elegí los samples externos que faltan para incluirlos en el ZIP:</p>
 <label class="file" id="afbox"><strong id="afname">Elegir audios</strong><small id="afhint"></small><input type="file" id="af" multiple accept="audio/*,.wav,.mp3,.ogg,.flac"></label></div></section>
 <details id="opts" hidden><summary>Ajustes de sonido</summary>
 <label>Release de los .dwp<select id="rel"><option value="0.18" selected>Corto (recomendado)</option><option value="0.05">Muy corto</option><option value="-1">Largo, como el piano</option></select></label>
@@ -762,9 +762,55 @@ async function convert(a,name,choices,opt){
   for(const t of a.audio)info.push(`${t.name}: ${t.clips.length} clips de audio → ${t.sample.builtin?"incluido en Mobile":"FLM User Files/"+t.sample.rel}`);
   if(!a.tempo)a.warn.push("No encontré el tempo: quedó en 140.");
   const cut=await sliceAudio(a.audio,a.tempo||140,opt.load);
-  if(cut.files.length)info.push(`${cut.files.length} trozos cortados: descomprimí el ZIP dentro de FLM User Files.`);
-  if(cut.missing.length)info.push(`NO SE PUDIERON CORTAR (faltan o no se pueden leer) (sus clips arrancan desde el principio): ${cut.missing.join(", ")}`);
-  return{zip:cut.files.length?zip(cut.files):null,flm:buildFLM(name,a.tempo||140,tracks,cut.tracks),dwps:files,info:[...info,...a.warn].join("\n")};
+  const packaged=new Map(cut.files.map(f=>[f.name.toLowerCase(),f]));
+  if(opt.loadFile){
+    const sources=new Map();
+    for(const t of a.audio){
+      if(t.sample.builtin)continue;
+      const base=t.path.replace(/\\/g,"/").split("/").pop();
+      if(/\.rx2$/i.test(base)){a.warn.push(base+": el formato RX2 no es compatible con FL Studio Mobile y se omitió.");continue}
+      sources.set(t.sample.rel.toLowerCase(),{rel:t.sample.rel,base});
+    }
+    for(const {rel,base} of sources.values()){
+      const source=await opt.loadFile(base);
+      if(source)packaged.set(rel.toLowerCase(),{name:rel,data:new Uint8Array(await source.arrayBuffer())});
+      else a.warn.push("No se encontró "+base+"; el proyecto conservará su referencia, pero tendrás que copiar ese sample manualmente.");
+    }
+  }
+  if(cut.files.length)info.push(cut.files.length+" trozos cortados: descomprimí el ZIP dentro de FLM User Files.");
+  if(cut.missing.length)info.push("NO SE PUDIERON CORTAR (faltan o no se pueden leer) (sus clips arrancan desde el principio): "+cut.missing.join(", "));
+  if(packaged.size)info.push(packaged.size+" archivos de audio originales y/o cortados incluidos en el ZIP.");
+  return{zip:packaged.size?zip([...packaged.values()]):null,flm:buildFLM(name,a.tempo||140,tracks,cut.tracks),dwps:files,info:[...info,...a.warn].join("\n")};
+}
+async function loadProjectSource(file){
+  if(!/\.(zip|rar)$/i.test(file.name)){
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    return{file,bytes,a:analyze(bytes),archiveAudio:new Map(),archiveName:null};
+  }
+  const {Archive}=await import("./libarchive/libarchive.js");
+  const archive=await Archive.open(file);
+  try{
+    if(await archive.hasEncryptedData())throw Error("El archivo comprimido está protegido con contraseña; por ahora no puedo abrir archivos cifrados.");
+    const entries=(await archive.getFilesArray())
+      .filter(x=>x.file&&typeof x.file.extract==="function")
+      .map(x=>({path:(x.path||"")+x.file.name,entry:x.file}));
+    const projects=entries.filter(x=>/\.flp$/i.test(x.path));
+    if(!projects.length)throw Error("No encontré ningún proyecto .flp dentro del archivo comprimido.");
+    if(projects.length>1)throw Error("El archivo contiene "+projects.length+" proyectos .flp. Por ahora debe contener un solo proyecto.");
+    const project=await projects[0].entry.extract();
+    const bytes=new Uint8Array(await project.arrayBuffer());
+    const a=analyze(bytes);
+    const needed=new Set(a.audio.filter(t=>!t.sample.builtin)
+      .map(t=>t.path.replace(/\\/g,"/").split("/").pop().toLowerCase())
+      .filter(name=>/\.(wav|mp3|ogg|flac)$/i.test(name)));
+    const archiveAudio=new Map();
+    for(const item of entries){
+      const base=item.path.replace(/\\/g,"/").split("/").pop().toLowerCase();
+      if(!needed.has(base)||archiveAudio.has(base))continue;
+      archiveAudio.set(base,await item.entry.extract());
+    }
+    return{file:project,bytes,a,archiveAudio,archiveName:file.name};
+  }finally{await archive.close()}
 }
 if(typeof document!=="undefined"){
   const $=id=>document.getElementById(id);
@@ -773,14 +819,14 @@ if(typeof document!=="undefined"){
   let state=null,urls=[];
   const clearResults=()=>{urls.forEach(URL.revokeObjectURL);urls=[];$("out").textContent="";$("summary").textContent="";$("results").hidden=true};
   const link=(parts,file,label)=>{const a=el("a",{href:URL.createObjectURL(new Blob(parts)),download:file},el("span",{textContent:label+" "+file}),el("span",{textContent:"↓"}));urls.push(a.href);$("out").append(a)};
-  const showAudio=()=>{if(!state)return;const have=[...$("af").files].map(f=>f.name.toLowerCase()),miss=state.need.filter(n=>!have.includes(n.toLowerCase()));
+  const showAudio=()=>{if(!state)return;const have=[...$("af").files].map(f=>f.name.toLowerCase()).concat(state.archiveAudio?[...state.archiveAudio.keys()]:[]),miss=state.need.filter(n=>!have.includes(n.toLowerCase()));
     $("afbox").classList.toggle("done",!miss.length);$("afname").textContent=miss.length?"Elegir audios":"Audios listos ✓";
     $("afhint").textContent=miss.length?"Faltan: "+miss.join(", "):state.need.join(", ")};
   $("af").onchange=()=>{clearResults();showAudio()};
-  $("f").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+  $("f").onchange=async e=>{const original=e.target.files[0];if(!original)return;
     clearResults();state=null;$("list").textContent="";for(const id of["step2","opts","bar","audiobox"])$(id).hidden=true;
     $("flpbox").classList.remove("done");log("Leyendo el proyecto…");
-    try{const a=analyze(new Uint8Array(await f.arrayBuffer())),rows=[];
+    try{const source=await loadProjectSource(original),f=source.file,a=source.a,archiveAudio=source.archiveAudio,rows=[];
       for(const c of a.channels){
         const sel=el("select",{ariaLabel:"Instrumento de "+c.name}),own=el("input",{type:"file",accept:".dwp"});
         const opts=[["piano","Grand Piano"],["electric","Piano eléctrico"],["bass","Bass Attack"],["own","Un .dwp mío"]];
@@ -795,17 +841,18 @@ if(typeof document!=="undefined"){
           b.onclick=()=>{const a=el("a",{href:URL.createObjectURL(new Blob([c.wav],{type:"audio/wav"})),download:file});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
           $("list").lastChild.append(b)}}
       for(const t of a.audio)$("list").append(el("div",{className:"track"},el("strong",{textContent:"🔊 "+t.name}),el("small",{textContent:t.clips.length+" clips de audio"})));
-      const need=[...new Set(a.audio.filter(t=>t.clips.some(c=>c.startMs)).map(t=>t.path.split(/[\\/]/).pop()))];
-      state={a,rows,need,name:f.name.replace(/\.flp$/i,"")};
-      $("af").value="";$("audiobox").hidden=!need.length;showAudio();
-      $("flpbox").classList.add("done");$("flpname").textContent=f.name+" ✓";$("flphint").textContent="Tocá para cambiar de proyecto";
+      const need=[...new Set(a.audio.filter(t=>!t.sample.builtin&&!/\.rx2$/i.test(t.path)).map(t=>t.path.replace(/\\/g,"/").split("/").pop()))];
+      state={a,rows,need,name:f.name.replace(/\.flp$/i,""),archiveAudio};
+      $("af").value="";$("audiobox").hidden=!need.length||need.every(n=>archiveAudio.has(n.toLowerCase()));showAudio();
+      $("flpbox").classList.add("done");$("flpname").textContent=original.name+" ✓";$("flphint").textContent=source.archiveName?f.name+" extraído; samples del paquete detectados":"Tocá para cambiar de proyecto";
       for(const id of["step2","opts","bar"])$(id).hidden=false;log("");
     }catch(x){$("flpname").textContent="Tocá para elegir un .flp";log("No pude leer el proyecto: "+x.message,true)}e.target.value=""};
   for(const id of["oct","soct","rel","dwpq","clips","slides"])$(id).onchange=clearResults;
   $("go").onclick=async()=>{clearResults();log("");$("go").disabled=true;$("f").disabled=true;$("go").textContent="Convirtiendo…";
     try{const choices=state.rows.map(r=>({type:r.sel.value,file:r.own.files[0]&&r.own.files[0].name}));
       const r=await convert({...state.a,warn:[...state.a.warn],audio:+$("clips").value?state.a.audio:[]},state.name,choices,{shift:+$("oct").value,release:+$("rel").value,slicexShift:+$("soct").value,rateDiv:+$("dwpq").value,slides:$("slides").value==="1",
-        load:async file=>{const f=[...$("af").files].find(f=>f.name.toLowerCase()===file.toLowerCase());return f?decodeAudio(await f.arrayBuffer()):null},
+        load:async file=>{const f=[...$("af").files].find(f=>f.name.toLowerCase()===file.toLowerCase())||(state.archiveAudio&&state.archiveAudio.get(file.toLowerCase()));return f?decodeAudio(await f.arrayBuffer()):null},
+        loadFile:async file=>[...$("af").files].find(f=>f.name.toLowerCase()===file.toLowerCase())||(state.archiveAudio&&state.archiveAudio.get(file.toLowerCase()))||null,
         progress:p=>{$("prog").hidden=false;$("prog").value=p;$("go").textContent=`Creando .dwp… ${Math.round(p*100)}%`}});
       link([r.flm],state.name+".flm","Proyecto:");for(const d of r.dwps)link(d.parts,d.file,"Instrumento:");if(r.zip)link([r.zip],state.name+" audios.zip","Audios:");
       const steps=["Guardá el .flm en FLM User Files y abrilo desde Mobile."];
