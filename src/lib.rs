@@ -1,7 +1,7 @@
 //! FLP → FLM conversion engine.
 //!
-//! The browser owns file selection and downloads. Binary parsing and format
-//! transformations live here so the same core can be tested natively and in WASM.
+//! Binary inspection follows the proven FLP container/event layout used by
+//! the preserved HTML V4 loader. Conversion stages can share this parser.
 
 mod dwp;
 mod flm;
