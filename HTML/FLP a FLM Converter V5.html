@@ -1,0 +1,1065 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark"><title>FLP a FLM</title>
+<style>
+:root{--bg:#14171a;--card:#1f2429;--line:#333b43;--text:#f1f3f4;--mute:#9aa5ae;--accent:#ff9b2f;--ok:#62d68b;--warn:#ffd166}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:560px;margin:0 auto;padding:20px 16px calc(110px + env(safe-area-inset-bottom))}
+h1{font-size:26px;margin:0}h1 span{color:var(--accent)}header p{color:var(--mute);margin:4px 0 18px}
+section,details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+h2{font-size:17px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+h2 b{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#1a1206;font-size:15px}
+.file input{position:absolute;width:1px;height:1px;opacity:0}
+.file{display:block;border:2px dashed var(--line);border-radius:14px;padding:20px 12px;text-align:center;cursor:pointer;overflow-wrap:anywhere}
+.file strong{display:block;color:var(--accent);font-size:17px}.file small{color:var(--mute)}
+.file:focus-within{outline:2px solid var(--accent)}.file.done{border-style:solid;border-color:var(--ok)}.file.done strong{color:var(--ok)}
+.track{padding:12px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.track:first-child{border-top:0;padding-top:0}
+.pick{display:flex;align-items:center;gap:12px;min-height:44px;margin:0;cursor:pointer}.pick input{width:24px;height:24px;margin:0;flex:none;accent-color:var(--accent)}.track.off>:not(.pick){opacity:.4}.allnone{display:flex;gap:8px;margin-bottom:8px}.allnone button{flex:1;min-height:44px;margin:0;font-size:15px;background:transparent;border:1px solid var(--line);color:inherit}.track small{display:block;color:var(--mute);margin-bottom:8px}
+select{width:100%;min-height:48px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:0 12px}
+.track .file{margin-top:8px;padding:12px}
+summary{cursor:pointer;font-weight:600;min-height:28px}details label{display:block;margin-top:14px;color:var(--mute)}details label select{margin-top:6px}
+details p{color:var(--mute);margin:12px 0 0;font-size:14px}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 30%)}
+button{display:block;width:100%;max-width:528px;margin:0 auto;min-height:56px;border:0;border-radius:14px;background:var(--accent);color:#1a1206;font:700 18px system-ui,sans-serif;cursor:pointer}
+button:disabled{opacity:.55}button.extra{margin-top:8px;min-height:48px;background:transparent;border:1px solid var(--accent);color:var(--accent);font-size:16px}progress{width:100%;height:10px;accent-color:var(--accent);margin-bottom:12px}
+#log:empty{display:none}#log{padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:14px;overflow-wrap:anywhere}
+#log.error{border-color:#ff6b6b;color:#ffb3b3}
+#out a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 16px;margin-bottom:10px;border-radius:12px;background:var(--accent);color:#1a1206;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+ul{list-style:none;padding:0;margin:0}li{padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere;font-size:15px}li.warn{color:var(--warn)}
+.where{margin:12px 0 0;padding:12px;border-radius:10px;background:var(--bg);font-size:14px}
+#dg label{margin-top:12px}#dgout p{margin:12px 0 0;font-size:14px}#dgout .dgwarn{opacity:.8}.dgdl{display:block;margin-top:12px;padding:14px;border-radius:12px;background:var(--accent);color:#000;font-weight:700;text-align:center;text-decoration:none;word-break:break-word}</style></head><body><main>
+<header><select id="lang" aria-label="Idioma / Language" style="width:auto;float:right;margin:0"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select><h1>FLP <span>→</span> FLM</h1><p>Pasá tus proyectos de FL Studio a FL Studio Mobile.</p></header>
+<section><h2><b>1</b>Elegí tu proyecto</h2>
+<label class="file" id="flpbox"><strong id="flpname">Tocá para elegir un .flp</strong><small id="flphint">El archivo no sale de tu teléfono</small><input type="file" id="f" accept=".flp"></label></section>
+<div id="log" role="status"></div>
+<section id="step2" hidden><h2><b>2</b>Revisá las pistas</h2><div id="list"></div>
+<div id="audiobox" hidden><p>Hay audios cortados. Elegí los originales:</p>
+<label class="file" id="afbox"><strong id="afname">Elegir audios</strong><small id="afhint"></small><input type="file" id="af" multiple accept="audio/*,.wav,.mp3,.ogg,.flac"></label></div></section>
+<details id="opts" hidden><summary>Ajustes de sonido</summary>
+<label>Release de los .dwp<select id="rel"><option value="0.18" selected>Corto (recomendado)</option><option value="0.05">Muy corto</option><option value="-1">Largo, como el piano</option></select></label>
+<label>Octava de los instrumentos<select id="oct"><option value="12" selected>Subir una</option><option value="0">Sin cambios</option><option value="-12">Bajar una</option></select></label><label>Octava de Slicex<select id="soct"><option value="12">Subir una</option><option value="0" selected>Sin cambios</option><option value="-12">Bajar una</option></select></label>
+<label>Tamaño de los .dwp de Slicex<select id="dwpq"><option value="1">Calidad completa</option><option value="2">Liviano: mitad de peso, menos agudos</option></select></label>
+<label>Audios de la playlist<select id="clips"><option value="1">Incluirlos</option><option value="0">No incluirlos (para probar si traban la carga)</option></select></label><label>Slides<select id="slides"><option value="1">Incluirlos</option><option value="0">Quitarlos</option></select></label><label>Centésimas (más de 100)<select id="tune"><option value="amount">FRQ ENV Amount (aproximado)</option><option value="notes">Semitonos + Fine tune (exacto)</option><option value="off">No pasar las centésimas</option></select></label><label>Cambios de BPM<select id="warp"><option value="1">Acomodar las notas (recomendado)</option><option value="0">Ignorarlos</option></select></label><p>Octava: dejala así si las notas suenan bien.</p></details>
+<section id="results" hidden><h2><b>3</b>Descargá</h2><div id="out"></div><div class="where" id="where"></div><ul id="summary"></ul></section>
+<details><summary>¿Qué se convierte?</summary><p>Tempo (incluidos los cambios de BPM de un clip de automatización), notas y slides, playlist, una pista por canal, volumen y paneo del Channel Rack, Slicex a .dwp (o su audio en .wav) y clips de audio con sus cortes.</p>
+<p>No se pasan otras automatizaciones, efectos, el mixer, otros plugins ni archivos .rx2.</p></details>
+<details id="dg"><summary>FLP Downgrader (abrir en un FL más viejo)</summary>
+<p>Pasa un proyecto de FL 21, 24, 25 o 26 al formato de FL 20.9. Es aparte del convertidor a Mobile. Guardá siempre tu original.</p>
+<label class="file"><strong id="dgname">Tocá para elegir un .flp</strong><small>El archivo no sale de tu teléfono</small><input type="file" id="dgf" accept=".flp"></label><div id="dgout"></div></details>
+</main>
+<div class="bar" id="bar" hidden><progress id="prog" max="1" hidden></progress><button id="go">Convertir</button></div>
+<script>
+/* Núcleo WAV (con markers) -> DirectWave .dwp. Sin dependencias. */
+const W2D = (function () {
+  'use strict';
+  const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const GUARD = 256, TAIL = 1024, FADE = 32, MAX_REGIONS = 128, BASE_NOTE = 60;
+
+  const noteName = (n) => NOTES[n % 12] + Math.floor(n / 12);
+
+  /* -------- utilidades binarias -------- */
+  function b64(s) {
+    const bin = atob(s), out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  function ascii(str) { const o = new Uint8Array(str.length); for (let i = 0; i < str.length; i++) o[i] = str.charCodeAt(i) & 0x7f; return o; }
+  function chunk(tag, data) {
+    const h = new Uint8Array(12), dv = new DataView(h.buffer);
+    dv.setUint32(0, tag, true); dv.setUint32(4, data.length, true); dv.setUint32(8, 0, true);
+    const out = new Uint8Array(12 + data.length); out.set(h, 0); out.set(data, 12); return out;
+  }
+  function chunkHeader(tag, size) {
+    const h = new Uint8Array(12), dv = new DataView(h.buffer);
+    dv.setUint32(0, tag, true); dv.setUint32(4, size, true); dv.setUint32(8, 0, true); return h;
+  }
+  function concat(parts) {
+    let n = 0; for (const p of parts) n += p.length;
+    const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; } return out;
+  }
+  function roundHalfEven(x) {
+    const f = Math.floor(x), d = x - f;
+    if (d < 0.5) return f; if (d > 0.5) return f + 1; return f % 2 === 0 ? f : f + 1;
+  }
+
+  /* -------- nombres -------- */
+  function cleanName(s) {
+    s = (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\.[A-Za-z0-9]{1,4}$/, '');
+    s = s.replace(/[^A-Za-z0-9 _-]+/g, '_').replace(/\s+/g, ' ').trim().slice(0, 40).trim();
+    return s || 'programa';
+  }
+
+  /* -------- lectura de WAV -------- */
+  function parseWav(buf) {
+    const dv = new DataView(buf), len = buf.byteLength;
+    const tag = (o) => String.fromCharCode(dv.getUint8(o), dv.getUint8(o + 1), dv.getUint8(o + 2), dv.getUint8(o + 3));
+    if (len < 44 || tag(0) !== 'RIFF' || tag(8) !== 'WAVE') throw E('No es un archivo WAV válido.');
+    let pos = 12, fmt = null, dataOff = -1, dataLen = 0, cues = [];
+    while (pos + 8 <= len) {
+      const id = tag(pos); let size = dv.getUint32(pos + 4, true); const body = pos + 8;
+      if (body + size > len) size = len - body;
+      if (id === 'fmt ' && size >= 16) {
+        let t = dv.getUint16(body, true);
+        if (t === 0xfffe && size >= 26) t = dv.getUint16(body + 24, true);
+        fmt = { tag: t, channels: dv.getUint16(body + 2, true), rate: dv.getUint32(body + 4, true), bits: dv.getUint16(body + 14, true) };
+      } else if (id === 'data') { dataOff = body; dataLen = size; }
+      else if (id === 'cue ' && size >= 4) {
+        const n = dv.getUint32(body, true);
+        for (let i = 0; i < n && 4 + (i + 1) * 24 <= size; i++) {
+          const p = body + 4 + i * 24;
+          const position = dv.getUint32(p + 4, true), sampleOffset = dv.getUint32(p + 20, true);
+          cues.push(sampleOffset || position);
+        }
+      }
+      pos = body + size + (size & 1);
+    }
+    if (!fmt || dataOff < 0) throw E('El WAV no tiene los bloques fmt y data.');
+    const ok = (fmt.tag === 1 && [8, 16, 24, 32].includes(fmt.bits)) || (fmt.tag === 3 && [32, 64].includes(fmt.bits));
+    if (!ok) throw E('Formato de audio no soportado ({0} bits, tipo {1}). Usá un WAV PCM o float.', fmt.bits, fmt.tag);
+    if (fmt.channels < 1) throw E('El WAV no tiene canales.');
+    const frameBytes = fmt.channels * fmt.bits / 8;
+    const frames = Math.floor(dataLen / frameBytes);
+    if (frames < 1) throw E('El WAV no tiene audio.');
+    const info = { buf, fmt, dataOff, frames, frameBytes };
+    const set = [...new Set(cues.filter((c) => c < frames))].sort((a, b) => a - b);
+    info.markers = set;
+    info.introFrames = set.length && set[0] > 0 ? set[0] : 0;   /* audio anterior al primer marker */
+    info.includeIntro = false;                                   /* por defecto se ignora, sin región extra */
+    info.read = makeReader(info);
+    return info;
+  }
+  /* devuelve el valor de la muestra en escala "entero de 16 bits x 2^k" (la escala exacta no importa: se normaliza) */
+  function makeReader(info) {
+    const dv = new DataView(info.buf), { tag, bits, channels } = info.fmt, bps = bits / 8;
+    return function (frame, ch) {
+      const o = info.dataOff + (frame * channels + Math.min(ch, channels - 1)) * bps;
+      if (tag === 3) return (bits === 32 ? dv.getFloat32(o, true) : dv.getFloat64(o, true)) * 32768;
+      if (bits === 16) return dv.getInt16(o, true);
+      if (bits === 24) { let v = dv.getUint8(o) | (dv.getUint8(o + 1) << 8) | (dv.getUint8(o + 2) << 16); return v >= 0x800000 ? v - 0x1000000 : v; }
+      if (bits === 32) return dv.getInt32(o, true);
+      return (dv.getUint8(o) - 128) * 256;
+    };
+  }
+
+  function E(tpl) { const a = Array.prototype.slice.call(arguments, 1), e = new Error(tpl.replace(/\{(\d+)\}/g, (m, i) => a[i])); e.tpl = tpl; e.args = a; return e; }
+
+  /* -------- plan de regiones -------- */
+  function plan(info) {
+    const m = info.markers;
+    const bounds = !m.length ? [0] : (info.includeIntro && m[0] > 0 ? [0].concat(m) : m);
+    const n = Math.min(bounds.length, MAX_REGIONS); // los cortes que sobran no se agregan
+    const first = n <= 128 - BASE_NOTE ? BASE_NOTE : 128 - n;
+    return bounds.slice(0, n).map((start, k) => {
+      const end = k + 1 < bounds.length ? bounds[k + 1] : info.frames, note = first + k;
+      return { start, end, len: end - start, note, name: noteName(note), lo: k === 0 ? 0 : note, hi: k === n - 1 ? 127 : note };
+    });
+  }
+
+  /* -------- recorte de silencio -------- */
+  /* Conserva solo el primer sonido: corta en el primer silencio largo (>= 150 ms por debajo de -55 dB del pico). */
+  function trimLength(a, b, rate) {
+    const n = a.length, w = Math.max(1, Math.round(rate * 0.005));
+    const nw = Math.floor(n / w), env = new Float64Array(nw);
+    let pk = 0;
+    for (let k = 0; k < nw; k++) {
+      let m = 0; for (let i = k * w; i < (k + 1) * w; i++) { const v = Math.max(Math.abs(a[i]), Math.abs(b[i])); if (v > m) m = v; }
+      env[k] = m; if (m > pk) pk = m;
+    }
+    if (pk <= 0) return n;
+    const thr = pk * Math.pow(10, -55 / 20), minRun = Math.ceil(0.15 / 0.005);
+    let k = 0; while (k < nw && env[k] < thr) k++;             /* saltea el silencio inicial */
+    let run = 0, lastLoud = k;
+    for (; k < nw; k++) {
+      if (env[k] < thr) { run++; if (run >= minRun) return Math.min(n, (k - run + 1 + 2) * w); }
+      else { run = 0; lastLoud = k; }
+    }
+    return Math.min(n, (lastLoud + 3) * w);      /* cola silenciosa corta al final */
+  }
+
+  /* -------- loop automático con crossfade (modelo medido sobre un loop real de DirectWave) -------- */
+  const XF = [1, 0.9965, 0.986, 0.9685, 0.944, 0.912, 0.872, 0.824, 0.7685, 0.705, 0.6335, 0.556, 0.474, 0.3895, 0.305, 0.224, 0.151, 0.0875, 0.0405, 0.010, 0];
+  function xfw(t) { const p = t * 20, i = Math.min(19, Math.floor(p)), f = p - i; return XF[i] + (XF[i + 1] - XF[i]) * f; }
+  function nacorr(x, i0, j0, len) {       /* correlación normalizada entre x[i0..] y x[j0..] */
+    let ab = 0, aa = 0, bb = 0;
+    for (let i = 0; i < len; i++) { const p = x[i0 + i], q = x[j0 + i]; ab += p * q; aa += p * p; bb += q * q; }
+    return ab / (Math.sqrt(aa * bb) + 1e-9);
+  }
+  const rmsOf = (x, a, b) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); };
+  /* Devuelve {start, end, cf} o null si el sonido no sirve para loop (corto o que decae). */
+  function findLoop(x, rate) {
+    const T = x.length;
+    if (T < 0.3 * rate) return null;
+    const mid = rmsOf(x, Math.floor(T * 0.4), Math.floor(T * 0.6)), tail = rmsOf(x, Math.floor(T * 0.75), Math.floor(T * 0.95));
+    if (mid < 1 || tail < 0.5 * mid) return null;
+    /* período fundamental: autocorrelación gruesa (diezmada) y refinada */
+    const dec = 4, wl = Math.min(16384, Math.floor(T * 0.5)), w0 = Math.floor(T * 0.3);
+    const dn = Math.floor(wl / dec), d = new Float64Array(dn);
+    for (let i = 0; i < dn; i++) { let s = 0; for (let k = 0; k < dec; k++) s += x[w0 + i * dec + k]; d[i] = s; }
+    const minLag = Math.max(2, Math.ceil(rate / 2000 / dec)), maxLag = Math.min(Math.floor(dn / 2), Math.floor(rate / 30 / dec));
+    let best = -1, bestLag = 0; const nac = new Float64Array(maxLag + 2);
+    for (let lag = minLag; lag <= maxLag; lag++) { nac[lag] = nacorr(d, 0, lag, dn - lag); if (nac[lag] > best) { best = nac[lag]; bestLag = lag; } }
+    let P = 0;
+    if (best >= 0.5) {
+      for (let lag = minLag + 1; lag < maxLag; lag++) if (nac[lag] > nac[lag - 1] && nac[lag] >= nac[lag + 1] && nac[lag] >= 0.9 * best) { bestLag = lag; break; }
+      let c = bestLag * dec, bc = -2;
+      const wr = Math.min(8192, wl - 3 * dec * bestLag > 0 ? 8192 : 2048);
+      for (let L = bestLag * dec - dec * 2; L <= bestLag * dec + dec * 2; L++) { const s = nacorr(x, w0, w0 + L, Math.min(wr, wl - L)); if (s > bc) { bc = s; c = L; } }
+      P = c;
+    }
+    /* largo del loop: múltiplo entero de períodos (potencia de 2), hasta 80 % del sonido */
+    const W = Math.min(8192, Math.floor(T * 0.2));
+    let L0;
+    if (P > 0) { let k = 1; while (k * 2 * P <= 0.8 * T) k *= 2; L0 = Math.round(k * P); }
+    else L0 = Math.round(T * 0.5);
+    const span = P > 0 ? Math.ceil(P / 2) : Math.floor(T * 0.05), step = P > 0 ? 1 : 4;
+    let L = L0, bs = -2;
+    for (let c = Math.max(256, L0 - span); c <= Math.min(Math.floor(T * 0.8), L0 + span); c += step) {
+      if (T - W - c < 0) continue;
+      const s = nacorr(x, T - W, T - W - c, W); if (s > bs) { bs = s; L = c; }
+    }
+    const S = T - L, cf = Math.min(L, S - FADE);
+    if (cf < 512) return null;
+    return { start: S, end: T, cf, period: P };
+  }
+  /* mezcla el final del loop con el material previo al inicio: y[i] = a(t)*x[i] + b(t)*x[i-L] */
+  function crossfade(x, lp) {
+    const L = lp.end - lp.start, y = Float64Array.from(x), s0 = lp.end - lp.cf;
+    for (let i = s0; i < lp.end; i++) { const t = (i - s0) / (lp.cf - 1); y[i] = xfw(t) * x[i] + xfw(1 - t) * x[i - L]; }
+    return y;
+  }
+
+  /* -------- reducción de la frecuencia de muestreo (filtro pasabajos + decimación) -------- */
+  function decimate(x, f) {
+    const half = 8 * f, M = 2 * half + 1, fc = 0.45 / f, h = new Float64Array(M);
+    let sum = 0;
+    for (let k = 0; k < M; k++) {
+      const m = k - half, s = m === 0 ? 2 * fc : Math.sin(2 * Math.PI * fc * m) / (Math.PI * m);
+      const w = 0.42 - 0.5 * Math.cos(2 * Math.PI * k / (M - 1)) + 0.08 * Math.cos(4 * Math.PI * k / (M - 1));
+      h[k] = s * w; sum += h[k];
+    }
+    for (let k = 0; k < M; k++) h[k] /= sum;
+    const n = x.length, m = Math.ceil(n / f), y = new Float64Array(m);
+    for (let j = 0; j < m; j++) {
+      let acc = 0; const c0 = j * f - half;
+      const k0 = Math.max(0, -c0), k1 = Math.min(M, n - c0);
+      for (let k = k0; k < k1; k++) acc += h[k] * x[c0 + k];
+      y[j] = acc;
+    }
+    return y;
+  }
+
+  /* tamaño máximo aproximado del .dwp (antes de recortar silencios) */
+  function estimateSize(info, opts) {
+    opts = opts || {};
+    const div = opts.rateDiv || 1, loopBytes = opts.loop && opts.loopBits === 32 ? 8 : 4;
+    let total = 3000;
+    for (const r of plan(info)) {
+      const frames = Math.ceil(r.len / div);
+      total += 1300 + (opts.loop ? frames + 2 * GUARD : frames + TAIL + 2 * GUARD) * loopBytes;
+    }
+    return total;
+  }
+
+  /* -------- construcción del .dwp -------- */
+  async function buildDwp(info, programName, tpl, onProgress, opts) {
+    opts = opts || {};
+    const prefix = b64(tpl.prefix), hdr = b64(tpl.hdr).slice(), rest = b64(tpl.rest);
+    const d503 = b64(tpl.d503), d500 = b64(tpl.d500);
+    const regs = plan(info), N = regs.length;
+    new DataView(hdr.buffer).setUint32(26, N, true);
+    const name = cleanName(programName);
+    const div = opts.rateDiv || 1, rate = info.fmt.rate / div;
+    const regionChunks = [];
+    let total = 0, loops = 0, trimmed = 0;
+    const progBytes = concat([hdr, chunk(102, ascii(name)), chunk(103, ascii('C:\\samples\\' + name + '.dwp')), rest]);
+    const parts = [prefix, null, progBytes];
+    total += progBytes.length;
+    for (let k = 0; k < N; k++) {
+      const r = regs[k];
+      const rname = name + '_' + r.name + '_127';
+      /* canales */
+      const chans = info.fmt.channels > 1 ? [0, 1] : [0, 0];
+      const same = chans[1] === chans[0];
+      let vals = [new Float64Array(r.len), same ? null : new Float64Array(r.len)];
+      for (let i = 0; i < r.len; i++) {
+        vals[0][i] = info.read(r.start + i, chans[0]);
+        if (vals[1]) vals[1][i] = info.read(r.start + i, chans[1]);
+      }
+      if (div > 1) vals = [decimate(vals[0], div), same ? null : decimate(vals[1], div)];
+      if (!vals[1]) vals[1] = vals[0];
+      /* recorte: solo el primer sonido */
+      const n1 = vals[0].length; let T = n1;
+      if (opts.trim) { T = trimLength(vals[0], vals[1], rate); if (T < n1) trimmed++; }
+      /* pico y normalización a 16 bit, sobre el audio conservado */
+      let peak = 0;
+      for (let i = 0; i < T; i++) { const aa = Math.abs(vals[0][i]); if (aa > peak) peak = aa; if (!same) { const bb = Math.abs(vals[1][i]); if (bb > peak) peak = bb; } }
+      if (peak < 1) peak = 1;
+      const g = 32767 / peak, f = Math.min(FADE, T >> 2);
+      const ramp = (i, up) => f === 1 ? (up ? 0 : 1) : (up ? (i === f - 1 ? 1 : i * (1 / (f - 1))) : (i === f - 1 ? 0 : 1 + i * (-1 / (f - 1))));
+      const xi = [new Float64Array(T), same ? null : new Float64Array(T)];
+      for (let c = 0; c < (same ? 1 : 2); c++) for (let i = 0; i < T; i++) xi[c][i] = roundHalfEven(vals[c][i] * g);
+      if (same) xi[1] = xi[0];
+      /* loop automático */
+      let lp = null;
+      if (opts.loop) lp = findLoop(xi[0], rate);
+      /* fundidos de borde: entrada siempre; salida solo si no hay loop (el crossfade ya cierra el final) */
+      for (let c = 0; c < (same ? 1 : 2); c++) {
+        for (let i = 0; i < f; i++) xi[c][i] *= ramp(i, true);
+        if (!lp) for (let i = T - f; i < T; i++) xi[c][i] *= ramp(i - (T - f), false);
+        for (let i = 0; i < T; i++) xi[c][i] = Math.trunc(Math.max(-32768, Math.min(32767, xi[c][i])));
+      }
+      let frames, pcm, bits = 16;
+      if (lp) {
+        loops++; bits = opts.loopBits === 32 ? 32 : 16; frames = T;
+        const bps = bits / 8, blockLen = GUARD + T + GUARD; pcm = new Uint8Array(blockLen * 2 * bps); const fdv = new DataView(pcm.buffer);
+        /* el crossfade puede sumar por encima del pico: se baja el nivel solo si hace falta, para que no recorte */
+        const ys = [crossfade(xi[0], lp), same ? null : crossfade(xi[1], lp)];
+        let ymax = 0; for (const y of ys) if (y) for (let i = 0; i < T; i++) { const a = Math.abs(y[i]); if (a > ymax) ymax = a; }
+        const gain = ymax > 32767 ? 32767 / ymax : 1;
+        for (let c = 0; c < 2; c++) {
+          if (c === 1 && same) { pcm.copyWithin(blockLen * bps, 0, blockLen * bps); break; }
+          const y = ys[c], base = c * blockLen * bps;
+          if (bits === 32) for (let i = 0; i < T; i++) fdv.setFloat32(base + (GUARD + i) * 4, y[i] * gain / 32768, true);
+          else for (let i = 0; i < T; i++) fdv.setInt16(base + (GUARD + i) * 2, Math.max(-32768, Math.min(32767, roundHalfEven(y[i] * gain))), true);
+        }
+      } else {
+        frames = T + TAIL;
+        const blockLen = GUARD + T + TAIL + GUARD; pcm = new Uint8Array(blockLen * 4); const pdv = new DataView(pcm.buffer);
+        for (let c = 0; c < 2; c++) {
+          if (c === 1 && same) { pcm.copyWithin(blockLen * 2, 0, blockLen * 2); break; }
+          for (let i = 0; i < T; i++) pdv.setInt16(c * blockLen * 2 + (GUARD + i) * 2, xi[c][i], true);
+        }
+      }
+      const rpath = 'C:\\samples\\' + name + '\\' + rname + '.wav';
+      const subs = [];
+      let rsize = 0;
+      for (const [tag, s] of tpl.region) {
+        let d;
+        if (tag === 500) { d = d500.slice(); d[0] = r.note; d[1] = r.lo; d[2] = r.hi; d[3] = 0; d[4] = 127; }
+        else if (tag === 501) d = ascii(rname);
+        else if (tag === 502) d = ascii(rpath);
+        else if (tag === 503) {
+          d = d503.slice(); const v = new DataView(d.buffer); v.setUint32(0, frames, true); v.setFloat32(16, rate, true);
+          if (lp) { v.setUint32(20, 2, true); v.setUint32(24, lp.start, true); v.setUint32(28, lp.end, true); }
+          v.setUint32(36, bits, true);
+        }
+        else if (tag === 517) d = pcm;
+        else d = b64(s);
+        subs.push(chunkHeader(tag, d.length), d); rsize += 12 + d.length;
+      }
+      regionChunks.push(chunkHeader(3, rsize), ...subs);
+      total += 12 + rsize;
+      regs[k].loop = lp; regs[k].kept = T;
+      if (onProgress) { onProgress((k + 1) / N); if (opts.yield) await new Promise((res) => setTimeout(res, 0)); }
+    }
+    const endChunk = chunkHeader(2, 0);
+    total += 12;
+    parts[1] = chunkHeader(1, total);
+    return { parts: parts.concat(regionChunks, [endChunk]), regions: regs, name, loops, trimmed };
+  }
+
+  /* -------- ZIP sin compresión (solo para la vista previa, que no deja guardar .dwp) -------- */
+  let crcTable = null;
+  function crc32(parts) {
+    if (!crcTable) { crcTable = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; crcTable[n] = c >>> 0; } }
+    let c = 0xffffffff;
+    for (const p of parts) for (let i = 0; i < p.length; i++) c = crcTable[(c ^ p[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+  function zipStore(filename, parts) {
+    const nameB = ascii(filename); let size = 0; for (const p of parts) size += p.length;
+    const crc = crc32(parts);
+    const lh = new Uint8Array(30 + nameB.length), l = new DataView(lh.buffer);
+    l.setUint32(0, 0x04034b50, true); l.setUint16(4, 20, true); l.setUint16(6, 0x0800, true); l.setUint16(8, 0, true);
+    l.setUint16(10, 0, true); l.setUint16(12, 0x21, true); l.setUint32(14, crc, true); l.setUint32(18, size, true); l.setUint32(22, size, true);
+    l.setUint16(26, nameB.length, true); l.setUint16(28, 0, true); lh.set(nameB, 30);
+    const cd = new Uint8Array(46 + nameB.length), c = new DataView(cd.buffer);
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true); c.setUint32(20, size, true); c.setUint32(24, size, true);
+    c.setUint16(28, nameB.length, true); cd.set(nameB, 46);
+    const eo = new Uint8Array(22), e = new DataView(eo.buffer);
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, 1, true); e.setUint16(10, 1, true); e.setUint32(12, cd.length, true); e.setUint32(16, lh.length + size, true);
+    return [lh].concat(parts, [cd, eo]);
+  }
+
+  /* -------- markers automáticos -------- */
+  /* Un sonido empieza cuando la señal supera el umbral (dB bajo el pico) tras >= gapMs de silencio. El marker va preMs antes. El primero queda en 0. */
+  function detectMarkers(info, o) {
+    o = o || {};
+    const rate = info.fmt.rate, thrDb = o.thrDb == null ? -50 : o.thrDb, gap = o.gapMs == null ? 120 : o.gapMs, pre = o.preMs == null ? 10 : o.preMs;
+    const w = Math.max(1, Math.round(rate * 0.005)), nw = Math.floor(info.frames / w), env = new Float64Array(nw), step = Math.max(1, Math.floor(w / 8)), chs = Math.min(2, info.fmt.channels);
+    let pk = 0;
+    for (let k = 0; k < nw; k++) {
+      let m = 0;
+      for (let i = k * w; i < (k + 1) * w; i += step) for (let c = 0; c < chs; c++) { const v = Math.abs(info.read(i, c)); if (v > m) m = v; }
+      env[k] = m; if (m > pk) pk = m;
+    }
+    if (pk <= 0) return [0];
+    const thr = pk * Math.pow(10, thrDb / 20), minRun = Math.max(1, Math.ceil(gap / 5)), out = [0];
+    let quiet = minRun;                                   /* arranca "en silencio" para que el primer sonido cuente */
+    for (let k = 0; k < nw; k++) {
+      if (env[k] >= thr) {
+        if (quiet >= minRun) { const at = Math.max(0, k * w - Math.round(rate * pre / 1000)); if (at > out[out.length - 1]) out.push(at); }
+        quiet = 0;
+      } else quiet++;
+    }
+    return out;
+  }
+  function equalMarkers(info, n) {
+    n = Math.max(1, Math.min(MAX_REGIONS, Math.floor(n)));
+    const out = []; for (let i = 0; i < n; i++) { const v = Math.round(i * info.frames / n); if (!out.length || v > out[out.length - 1]) out.push(v); }
+    return out;
+  }
+  /* mueve un punto al cruce por cero / mínimo de amplitud más cercano (+-ms) para que el corte no haga clic */
+  function snapMarker(info, at, ms) {
+    const r = Math.round(info.fmt.rate * (ms || 4) / 1000); let best = Math.max(0, Math.min(info.frames - 1, at)), bv = Infinity;
+    for (let i = Math.max(0, at - r); i <= Math.min(info.frames - 1, at + r); i++) { let v = 0; for (let c = 0; c < Math.min(2, info.fmt.channels); c++) v += Math.abs(info.read(i, c)); if (v < bv) { bv = v; best = i; } }
+    return best;
+  }
+
+  return { parseWav, plan, buildDwp, detectMarkers, equalMarkers, snapMarker, estimateSize, decimate, findLoop, crossfade, trimLength, zipStore, cleanName, noteName, concat, MAX_REGIONS, BASE_NOTE, E };
+})();
+
+
+const DWPTPL = {"prefix":"RHdQciYAAAAGAAAAEAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAA","hdr":"ZAAAAB4AAAAAAAAAAAAAAAAAZmbmPgAAAAADAAAAAAAAAAAAAAAAAAAA","rest":"aAAAAAoAAAAAAAAAAAAAAAAAAAAAAGkAAAASAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGoAAAARAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAawAAABEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABsAAAAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGwAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbQAAAAQAAAAAAAAAAAAAAG0AAAAEAAAAAAAAAAAAAABtAAAABAAAAAAAAAAAAAAAbQAAAAQAAAAAAAAAAAAAAG4AAAANAAAAAAAAAAEAAAAAAACAPwAAAABuAAAADQAAAAAAAAACAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAAwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAAQAAAAAAACAPwAAAABuAAAADQAAAAAAAAAFAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAABgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAAcAAAAAAACAPwAAAABuAAAADQAAAAAAAAAIAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAACQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAAoAAAAAAACAPwAAAABuAAAADQAAAAAAAAALAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAADAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAA0AAAAAAACAPwAAAABuAAAADQAAAAAAAAAOAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAADwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAABAAAAAAAACAPwAAAABuAAAADQAAAAAAAAARAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAEgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAABMAAAAAAACAPwAAAABuAAAADQAAAAAAAAAUAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAFQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAABYAAAAAAACAPwAAAABuAAAADQAAAAAAAAAXAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAGAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAABkAAAAAAACAPwAAAABuAAAADQAAAAAAAAAaAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAGwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAABwAAAAAAACAPwAAAABuAAAADQAAAAAAAAAdAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAHgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAB8AAAAAAACAPwAAAABuAAAADQAAAAAAAAAgAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAIQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAACIAAAAAAACAPwAAAABuAAAADQAAAAAAAAAjAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAJAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAACUAAAAAAACAPwAAAABuAAAADQAAAAAAAAAmAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAJwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAACgAAAAAAACAPwAAAABuAAAADQAAAAAAAAApAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAKgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAACsAAAAAAACAPwAAAABuAAAADQAAAAAAAAAsAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAALQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAC4AAAAAAACAPwAAAABuAAAADQAAAAAAAAAvAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAMAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAADEAAAAAAACAPwAAAABuAAAADQAAAAAAAAAyAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAMwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAADQAAAAAAACAPwAAAABuAAAADQAAAAAAAAA1AAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAANgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAADcAAAAAAACAPwAAAABuAAAADQAAAAAAAAA4AAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAOQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAADoAAAAAAACAPwAAAABuAAAADQAAAAAAAAA7AAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAPAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAD0AAAAAAACAPwAAAABuAAAADQAAAAAAAAA+AAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAPwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAEAAAAAAAACAPwAAAABuAAAADQAAAAAAAABBAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAQgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAEMAAAAAAACAPwAAAABuAAAADQAAAAAAAABEAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAARQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAEYAAAAAAACAPwAAAABuAAAADQAAAAAAAABHAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAASAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAEkAAAAAAACAPwAAAABuAAAADQAAAAAAAABKAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAASwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAEwAAAAAAACAPwAAAABuAAAADQAAAAAAAABNAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAATgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAE8AAAAAAACAPwAAAABuAAAADQAAAAAAAABQAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAUQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAFIAAAAAAACAPwAAAABuAAAADQAAAAAAAABTAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAVAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAFUAAAAAAACAPwAAAABuAAAADQAAAAAAAABWAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAVwAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAFgAAAAAAACAPwAAAABuAAAADQAAAAAAAABZAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAWgAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAFsAAAAAAACAPwAAAABuAAAADQAAAAAAAABcAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAXQAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAF4AAAAAAACAPwAAAABuAAAADQAAAAAAAABfAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAYAAAAAAAAIA/AAAAAG4AAAANAAAAAAAAAGEAAAAAAACAPwAAAABuAAAADQAAAAAAAABiAAAAAAAAgD8AAAAAbgAAAA0AAAAAAAAAYwAAAAAAAIA/AAAAAA==","region":[[500,""],[501,""],[502,""],[503,""],[504,"AAAAPwAAZAA="],[505,"AAAAAAAAAAAAAAAAAAA="],[506,"AAAAAAAAAAAAAAAAAACAPwAAAACQaYoFAAAAAJBpigUAAAAAAQAAAAAAAABAhBQA"],[507,"AAAAAAAAAAAAAAAAAAAAAAAAAAA="],[507,"AAAAAAAAAAAAAAAAAAAAAAAAAAA="],[508,"AAA="],[509,"AAAAAAAAgD8AAIA/7FE4Pg=="],[510,"AAAAAAAAAAAA"],[511,"AAAAAAAAAAAA"],[512,"AAAAAAAAAAAA"],[513,"AAAAAAAAAAAA"],[514,"AAAAAAAAAAAAAAAAAAAAAA=="],[514,"AAAAAAAAAAAAAAAAAAAAAA=="],[515,"AAAAAAAAAAAAAAAAAAAAAAAAAAA="],[515,"AAAAAAAAAAAAAAAAAAAAAAAAAAA="],[516,"AgACAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[516,"AAAAAAAAAAA="],[517,""],[4,""]],"d503":"hFsAAAAAAAACAAAABAAAAABELEcAAAAAAAAAAAAAAAAAAAAAEAAAAA==","d500":"PAA8AH8AAAAAAACAPwAAAD8BAAAAAAIAAA=="};
+</script>
+<script>
+const TPL="MTBMRkhFQURxAQAAAgAAAAAAAABwcnVlYmEgMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAYUAAAAAAAAAAAAAAAAAAAAAAUTVeuklsFkAAAAAAAAAAAAAAAAAAAAAAAAAAADJsij8AAAAAa7SGP0VyeR759Ul+XxwrbzRz0dAAAAAAAAAAAAEBAwAAAAcAAAA0LjEwLjE5S0VZQk4EAAAsBAAAewogICAgImNob3JkcyI6IFsKICAgICAgICB7CiAgICAgICAgICAgICJiYXNlTm90ZSI6IDAsCiAgICAgICAgICAgICJleHRlbnNpb25zIjogW10sCiAgICAgICAgICAgICJvY3RhdmUiOiAzLAogICAgICAgICAgICAicXVhbGl0eSI6IDAKICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICAgImJhc2VOb3RlIjogMiwKICAgICAgICAgICAgImV4dGVuc2lvbnMiOiBbXSwKICAgICAgICAgICAgIm9jdGF2ZSI6IDMsCiAgICAgICAgICAgICJxdWFsaXR5IjogMQogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgICAiYmFzZU5vdGUiOiA0LAogICAgICAgICAgICAiZXh0ZW5zaW9ucyI6IFtdLAogICAgICAgICAgICAib2N0YXZlIjogMywKICAgICAgICAgICAgInF1YWxpdHkiOiAxCiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAgICJiYXNlTm90ZSI6IDUsCiAgICAgICAgICAgICJleHRlbnNpb25zIjogW10sCiAgICAgICAgICAgICJvY3RhdmUiOiAzLAogICAgICAgICAgICAicXVhbGl0eSI6IDAKICAgICAgICB9LAogICAgICAgIHsKICAgICAgICAgICAgImJhc2VOb3RlIjogNywKICAgICAgICAgICAgImV4dGVuc2lvbnMiOiBbXSwKICAgICAgICAgICAgIm9jdGF2ZSI6IDMsCiAgICAgICAgICAgICJxdWFsaXR5IjogMAogICAgICAgIH0sCiAgICAgICAgewogICAgICAgICAgICAiYmFzZU5vdGUiOiA5LAogICAgICAgICAgICAiZXh0ZW5zaW9ucyI6IFtdLAogICAgICAgICAgICAib2N0YXZlIjogMywKICAgICAgICAgICAgInF1YWxpdHkiOiAxCiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAgICJiYXNlTm90ZSI6IDExLAogICAgICAgICAgICAiZXh0ZW5zaW9ucyI6IFtdLAogICAgICAgICAgICAib2N0YXZlIjogMywKICAgICAgICAgICAgInF1YWxpdHkiOiAzCiAgICAgICAgfSwKICAgICAgICB7CiAgICAgICAgICAgICJiYXNlTm90ZSI6IDAsCiAgICAgICAgICAgICJleHRlbnNpb25zIjogW10sCiAgICAgICAgICAgICJvY3RhdmUiOiA0LAogICAgICAgICAgICAicXVhbGl0eSI6IDAKICAgICAgICB9CiAgICBdLAogICAgInJvb3ROb3RlIjogMAp9AAAAAAAAAAAFAAAATWFqb3IAAAAAAAAAPwAAAAAATUVUQQkMAAAyMDI2LTEyLTI2IDE1LTUzLTM0AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABApW1JeUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAcHJ1ZWJhIDIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADIwMjYtMTItMjYgMTY6MTM6MTMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABURElWAgAAAAQEUkFDS24AAAAAAAAAMTBLUlJIRUQQAAAA/////wEAAAAAAAAA/////1JQUk0YAAAAV2ZaPwAAAD8AAAAAAAAAAAAAAD8AAAAAUlNNUCYAAAAxME1TAAAAAFBBRFMWAAAAAAECAwQFBgcICQoLDA0ODxAREhMUFVJBQ0v8AwAAAAEAADEwS1JSSEVEEAAAAP////8CAAAAAAAAAP////9SUFJNGAAAAFdmWj8AAAA/AAAAAAAAAAAAAAA/AAAAAFJTTVAmAAAAMTBNUwAAAABQQURTFgAAAAABAgMEBQYHCAkKCwwNDg8QERITFBVSTU9khgMAAAEAAAACAAAASEVBRAkAAAABAAAAAAAAAAFERVNDBAIAAEtleWJvYXJkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABHcmFuZCBQaWFubwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFBSU1RRAAAANQAAAFJlc291cmNlcy9EaXJlY3RXYXZlIFNhbXBsZXMvS2V5Ym9hcmQvR3JhbmQgUGlhbm8uZHdwFAAAAEtleWJvYXJkL0dyYW5kIFBpYW5vQUREMQMAAAAAAH9QUk1TiAAAAAAAgD8AAAAAW48CPwAAAD8AAAA/AACAPwAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAIA/AACAPwAAAD8AAAAAAACAPwAAgD8AAIA/AAAAPwAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAAAAAAABTTVBSDAAAAAAAAD8AAIA/AAAAP0NTVE1RAAAAMTBXRFBBVGg7AAAALwAAAEBSQABEaXJlY3RXYXZlIFNhbXBsZXMvS2V5Ym9hcmQvR3JhbmQgUGlhbm8uZHdwAAAAAFuPAj9NSURJAgAAAAIAUkFDS/wDAAAAAQAAMTBLUlJIRUQQAAAA/////wIAAAAAAAAA/////1JQUk0YAAAAV2ZaPwAAAD8AAAAAAAAAAAAAAD8AAAAAUlNNUCYAAAAxME1TAAAAAFBBRFMWAAAAAAECAwQFBgcICQoLDA0ODxAREhMUFVJNT2SGAwAAAQAAAAIAAABIRUFECQAAAAEAAAAAAAAAAURFU0MEAgAAQmFzcwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEJhc3MgQXR0YWNrAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUFJTVE8AAAA3AAAAUmVzb3VyY2VzL0RpcmVjdFdhdmUgU2FtcGxlcy9TeW50aCBCYXNzL0Jhc3MgQXR0YWNrLmR3cBAAAABCYXNzL0Jhc3MgQXR0YWNrQUREMQMAAAAAAH9QUk1TiAAAAAAAgD8AAAAAAACAPgAAAD8AAAA/AACAPwAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAIA/AACAPwAAAD8AAAAAAACAPwAAgD8AAIA/AAAAPwAAAAAAAAAAAAAAAAAAAAAAAAA/AAAAAAAAAABTTVBSDAAAAAAAAD8AAIA/AAAAP0NTVE1TAAAAMTBXRFBBVGg9AAAAMQAAAEBSQABEaXJlY3RXYXZlIFNhbXBsZXMvU3ludGggQmFzcy9CYXNzIEF0dGFjay5kd3AAAAAAAACAPk1JREkCAAAAAgBDSE5MjggAAAAAAAAyMEhDQ0hIRE4EAABNQVNURVIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkBZZPgAAACDUQY0/AAAAAAAAPEAAAAAAAAAAAPoeKF6DRWZ0JgkXJz/SvKAAAAAABgAAAE1BU1RFUgAAAAAAAAAAVFJLSCgEAABERVNjIAQAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABMZXZlbAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAENITkymCQAAAAEAADIwSENDSEhEXwQAAEdyYW5kIFBpYW5vAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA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AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECAvh8+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAMAAAARFcgU2FtcGxlciAyCwAAAEJhc3MgQXR0YWNrAAAAAFNFTkQYAAAAAAAAAAAAgD8AAIA/AACAP1dmWj9XZlo/VFJLSPsEAABERVNjIAQAAAAAAAD//////////wAAAAAAAAAAAQAAAAEAAABCYXNzIEF0dGFjawAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAENMSVDLAAAAAAAAADIwTENDTEhkJQAAAAAAAAAAAAAAAAAAAAAAIEAAAAAAAAAAAAEAAAAAAAAAAAAAAABaT09NIAAAAAAAAAAAAAAAAAAA4By2UEAAAACAewODPwAAAGDGUKI/RVZOMmYAAAAUAIAAAAAAAAAAAADwPzIAzH//fwAAQAEAAAAAAAAAAPA/MgDMf/9/AAAAAgAAAAAAAAAA8D80AMx//38AAMACAAAAAAAAAADwPzQAzH//fwAAgAMAAAAAAAAAAPA/NADMf/9/AAA=";
+const TICKS=128; // unidades de posición por beat en el FLM
+function parseFLP(b){
+  const d=new DataView(b.buffer,b.byteOffset,b.byteLength);
+  if(String.fromCharCode(...b.slice(0,4))!=="FLhd")throw Error("No es un FLP");
+  const ppq=d.getUint16(12,true);let i=22,pat=1,tempo=null;const pats=new Map(),names=new Map();let chan=null;const items=[],plugins=new Map(),data=new Map(),levels=new Map(),samples=new Map(),autos=new Map(),tempoSrc=new Set();let new172=true,tempoRec=false,demo=false;
+  while(i<b.length){
+    const e=b[i++];let n;
+    if(e<64)n=1;else if(e<128)n=2;else if(e===172&&new172)n=3;else if(e<192)n=4;
+    else{n=0;let s=0,c;do{c=b[i++];n+=(c&127)*2**s;s+=7}while(c&128)}
+    if(e===199){const v=String.fromCharCode(...b.subarray(i,i+n)).split(".").map(x=>parseInt(x)||0);new172=v[0]>25||(v[0]===25&&(v[1]>2||(v[1]===2&&v[2]>=3)))}
+    if(e===65)pat=d.getUint16(i,true);
+    // automatización: puntos del clip (234), a qué está enlazado (227) y cambios grabados (223)
+    if(e===234&&chan!==null&&n>=21&&!autos.has(chan)){const count=d.getUint32(i+17,true);
+      if(21+count*24<=n)autos.set(chan,Array.from({length:count},(_,k)=>{const p=i+21+k*24;return{dx:d.getFloat64(p,true),v:d.getFloat64(p+8,true),t:d.getFloat32(p+16,true),mode:b[p+20]}}))}
+    if(e===227&&n>=12&&d.getUint16(i+8,true)===5&&d.getUint16(i+10,true)===0x4000)tempoSrc.add(d.getUint16(i+2,true));
+    if(e===223)for(let p=i;p+12<=i+n;p+=12)if(d.getUint16(p+4,true)===5&&d.getUint16(p+6,true)===0x4000)tempoRec=true;
+    if(e===28&&n===1)demo=b[i]===0;
+    if(e===64)chan=d.getUint16(i,true);
+    if(e===64&&demo&&chan>=1000)throw Error(TRIAL_MSG);
+    if(e===203&&chan!==null&&!names.has(chan))names.set(chan,new TextDecoder("utf-16le").decode(b.slice(i,i+n)).replace(/\0/g,""));
+    if(e===156)tempo=d.getUint32(i,true)/1000;
+    if(e===201&&chan!==null&&!plugins.has(chan))plugins.set(chan,new TextDecoder("utf-16le").decode(b.slice(i,i+n)).replace(/\0/g,""));
+    if(e===213&&chan!==null&&!data.has(chan))data.set(chan,b.subarray(i,i+n));
+    if(e===219&&chan!==null&&n>=8&&!levels.has(chan))levels.set(chan,{pan:d.getInt32(i,true),vol:d.getUint32(i+4,true),cents:n>=12?d.getInt32(i+8,true):0});
+    if(e===196&&chan!==null&&!samples.has(chan))samples.set(chan,new TextDecoder("utf-16le").decode(b.slice(i,i+n)).replace(/\0/g,""));
+    if(e===233&&n){
+      // elementos de la playlist: el tamaño cambia según la versión de FL
+      const size=[80,88,60,32].find(z=>n%z===0&&Array.from({length:n/z},(_,k)=>d.getUint16(i+k*z+4,true)).every(x=>x===20480));
+      if(!size)throw Error("No reconozco el formato de la playlist de este FLP");
+      for(let p=i;p<i+n;p+=size){const id=d.getUint16(p+6,true);
+        items.push({ch:id>20480?null:id,pos:d.getUint32(p,true)/ppq,pat:id>20480?id-20480:null,len:d.getUint32(p+8,true)/ppq,
+          muted:!!(d.getUint16(p+18,true)&0x2000),off:Math.max(0,d.getInt32(p+24,true))/ppq,startBeat:d.getFloat32(p+24,true)>0?d.getFloat32(p+24,true):0,
+          startMs:id<=20480&&d.getFloat32(p+24,true)>0?d.getFloat32(p+24,true):0})}}
+    if(e===224){const l=pats.get(pat)||[];
+      for(let p=i;p+24<=i+n;p+=24)l.push({slide:!!(d.getUint16(p+4,true)&8),pos:d.getUint32(p,true)/ppq,ch:d.getUint16(p+6,true),len:d.getUint32(p+8,true)/ppq,key:d.getUint16(p+12,true),vel:b[p+21],color:b[p+19]});
+      pats.set(pat,l)}
+    i+=n;
+  }
+  return{tempo,pats,names,items,plugins,data,levels,samples,autos,tempoSrc,tempoRec};
+}
+const ARACK="UkFDS0AAAAAAAQAAMTBLUlJIRUQQAAAA/////wEAAAAAAAAA/////1JQUk0YAAAAV2ZaPwAAAD8AAAAAAAAAAAAAAD8AAAAA";
+const AHEAD="Q0hOTN0UAAAAAQAAMjBIQ0NISERPBAAAQXVkaW8gMwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADwP5GXbj8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwAAAAcAAABBdWRpbyAzAAAAAAAAAABTRU5EGAAAAAAAAAAAAIA/AACAPwAAgD9XZlo/V2ZaP1RSS0hWEAAAREVTYyAEAAACAAAA//////////8AAAAAAAAAAAUAAAABAAAAQXVkaW8gMwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+const ACLIP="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";
+const ASTRC="Q0xJUJoFAAAAAAAAMjBMQ0NMSGQlAAAAAAAAAAAA8D8AAAAAAAAQQAAAAAAAAAAAAQAAALofDyoiNgJAAFpPT00gAAAAAAAAAAAAAAAAAAAAAAAAAAAAACDUQX0/AAAAAAAAAABDTFNtKwUAADIwTFNNQUlOGwQAAP////8AAAAAAADwv0ZMIDkwOSBSaWRlAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQ3ltYmFsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/AAFMSU5rDgAAAAkAAAD/////////////U1RSQxkAAAAAAAAAAAAA8D8AAAAAAADwPwAAAD8AAAA/U1RSMREAAAAAAAAAAAAA8D8AAAAAAAAAAFBUSDEpAAAAJwBAUkAARHJ1bSBTYW1wbGVzL0N5bWJhbC9GTCA5MDkgUmlkZS53YXZQUlNURwAAAC0AAABSZXNvdXJjZXMvRHJ1bSBTYW1wbGVzL0N5bWJhbC9GTCA5MDkgUmlkZS53YXYSAAAAQ3ltYmFsL0ZMIDkwOSBSaWRlUFJNUywAAABNgFE/AAAAPwAAAD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAIA/AAAAP0VWTjICAAAAFAA=";
+const unb=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const findTag=(b,tag,from=0)=>{for(let i=from;i<b.length-3;i++)if([0,1,2,3].every(k=>b[i+k]===tag.charCodeAt(k)))return i;throw Error("Falta "+tag)};
+const join=(...p)=>{const o=new Uint8Array(p.reduce((a,x)=>a+x.length,0));let at=0;for(const x of p){o.set(x,at);at+=x.length}return o};
+const putText=(b,at,len,text)=>{b.fill(0,at,at+len);b.set(new TextEncoder().encode(text).slice(0,len-1),at)};
+// dónde va a buscar Mobile cada sample
+function samplePath(path){
+  const p=path.replace(/\\/g,"/"),file=p.split("/").pop();
+  if(/FLStudioFactoryData/i.test(p)&&/^909 Ride\.wav$/i.test(file))return{rel:"Drum Samples/Cymbal/FL 909 Ride.wav",builtin:true};
+  const i=p.toLowerCase().lastIndexOf("/my instruments/");
+  return{rel:i>=0?"My Instruments/"+p.slice(i+16):"My Instruments/FLP a FLM/"+file,builtin:false};
+}
+// un clip de audio: posición y largo en beats
+function audioClip(clip,sample,index,link){
+  let c=unb(ACLIP);const ride=unb(ASTRC),{rel,builtin}=sample;
+  const full=(builtin?"Resources/":"/storage/emulated/0/FLM User Files/")+rel,cut=rel.lastIndexOf("/");
+  const enc=s=>new TextEncoder().encode(s),u32=v=>{const a=new Uint8Array(4);new DataView(a.buffer).setUint32(0,v,true);return a};
+  putText(c,133,200,rel.slice(cut+1).replace(/\.[^.]+$/,""));putText(c,645,400,rel.slice(0,cut));
+  for(const tag of["STRC","STR1"]){const a=findTag(c,tag),b=findTag(ride,tag),n=new DataView(c.buffer).getUint32(a+4,true);c.set(ride.slice(b+8,b+8+n),a+8)} // sin estirar
+  const before=c.length;
+  const swap=(tag,body)=>{const o=findTag(c,tag),n=new DataView(c.buffer).getUint32(o+4,true);c=join(c.slice(0,o+4),u32(body.length),body,c.slice(o+8+n))};
+  const n=enc(rel).length+4; // largo de la ruta + 4
+  swap("PTH1",join(new Uint8Array([n&255,n>>8,64,builtin?82:76,64,0]),enc(rel)));
+  swap("PRST",join(u32(enc(full).length),enc(full),u32(enc(rel).length),enc(rel)));
+  const v=new DataView(c.buffer);
+  for(const o of[0,findTag(c,"CLSm")])v.setUint32(o+4,v.getUint32(o+4,true)+c.length-before,true);
+  v.setUint32(8,Math.round(clip.pos*TICKS),true);v.setUint32(48,index,true);v.setFloat64(52,clip.len,true);
+  v.setFloat64(24,clip.len,true); // largo visible: recorta el final (0 = entero)
+  v.setUint32(findTag(c,"LINk")+8,link,true);
+  return c;
+}
+function audioTrack(track,id,linkStart){
+  const clips=track.clips.map((c,i)=>audioClip(c,c.sample||track.sample,i+1,linkStart+i));
+  const out=join(unb(AHEAD),...clips),v=new DataView(out.buffer),added=out.length;
+  const trk=findTag(out,"TRKH");
+  v.setUint32(4,added-8,true);v.setUint32(trk+4,added-trk-8,true);
+  crypto.getRandomValues(out.subarray(1088,1104));v.setUint8(1104,id);
+  putText(out,24,64,track.name);putText(out,trk+44,64,track.name);
+  v.setUint32(trk+36,clips.length,true);v.setUint32(trk+40,1,true); // contador de clips de la pista y clip elegido
+  return out;
+}
+const PRESETS={piano:"Keyboard/Grand Piano",electric:"Keyboard/Electric",bass:null};
+function embeddedWav(d){
+  if(!d)return null;
+  for(let i=0;i+12<d.length;i++)if(d[i]===82&&d[i+1]===73&&d[i+2]===70&&d[i+3]===70&&d[i+8]===87&&d[i+9]===65){
+    const size=8+new DataView(d.buffer,d.byteOffset+i+4,4).getUint32(0,true);return d.slice(i,i+Math.min(size,d.length-i))}
+  return null;
+}
+// cambia el .dwp que carga un rack (rutas y tamaños de los bloques que las contienen)
+function setInstrument(rack,full,rel,wd){
+  const enc=s=>new TextEncoder().encode(s),u32=v=>{const a=new Uint8Array(4);new DataView(a.buffer).setUint32(0,v,true);return a};
+  const cat=(...p)=>{const o=new Uint8Array(p.reduce((a,x)=>a+x.length,0));let at=0;for(const x of p){o.set(x,at);at+=x.length}return o};
+  const find=(b,tag)=>{for(let i=0;i<b.length-3;i++)if([0,1,2,3].every(k=>b[i+k]===tag.charCodeAt(k)))return i;throw Error("Falta "+tag)};
+  const size=(b,o)=>new DataView(b.buffer,b.byteOffset+o+4,4).getUint32(0,true);
+  const swap=(b,o,body)=>cat(b.slice(0,o+4),u32(body.length),body,b.slice(o+8+size(b,o)));
+  const before=rack.length;let r=rack;
+  const p=find(r,"PRST"),f=enc(full),l=enc(rel);
+  r=swap(r,p,cat(u32(f.length),f,u32(l.length),l));
+  const c=find(r,"CSTM"),body=r.slice(c+8,c+8+size(r,c));
+  const inner=new DataView(body.buffer).getUint32(8,true),w=enc(wd);
+  const tail=body.slice(12+inner-8); // perilla + bloque MIDI
+  const mid=cat(u32(w.length+4),new Uint8Array([64,full[0]==="/"?76:82,64,0]),w);
+  r=swap(r,c,cat(body.slice(0,8),u32(mid.length+8),mid,tail));
+  for(const o of[0,find(r,"RMOd")])new DataView(r.buffer).setUint32(o+4,size(r,o)+r.length-before,true);
+  return r;
+}
+// release del sampler: está en los parámetros (PRMS, índice 2) y repetido en la perilla (CSTM)
+function setRelease(rack,value){
+  if(value==null||value<0)return rack;
+  const r=rack.slice(),v=new DataView(r.buffer),at=tag=>{for(let i=0;i<r.length-3;i++)if([0,1,2,3].every(k=>r[i+k]===tag.charCodeAt(k)))return i;throw Error("Falta "+tag)};
+  v.setFloat32(at("PRMS")+16,value,true);
+  const c=at("CSTM")+8;v.setFloat32(c+12+v.getUint32(c+8,true)-4,value,true);
+  return r;
+}
+function rackFor(base,inst){
+  if(inst.dwp){const rel="My SoundFonts/"+inst.dwp;
+    return setRelease(setInstrument(base,"/storage/emulated/0/FLM User Files/"+rel,rel,rel),inst.release)}
+  const p=PRESETS[inst.preset];
+  if(!p||inst.preset==="piano")return base;
+  return setInstrument(base,"Resources/DirectWave Samples/"+p+".dwp",p,"DirectWave Samples/"+p+".dwp");
+}
+const TRIAL_MSG="Este proyecto se guardó con la versión de prueba de FL Studio y sus datos vienen revueltos: no se puede convertir. Abrilo y guardalo desde un FL Studio registrado.";
+// centésimas -> Fine tune (PRMS índice 4) y FRQ ENV Amount (PRMS índice 26); 0.5 es el centro de las dos perillas.
+// Fine tune llega a ±100. La escala de Amount es el promedio de dos ajustes de oído: 0.6735 ≈ +200 y 0.3283 ≈ -200.
+const AMOUNT_PER_CENT=0.1726/200,AMOUNT_MAX=Math.floor(0.5/AMOUNT_PER_CENT);
+function tunePlan(cents,mode,slicex){
+  if(!cents||mode==="off")return{semis:0,fine:0,amount:0,lost:false};
+  if(Math.abs(cents)<=100)return{semis:0,fine:cents,amount:0,lost:false};
+  if(!slicex&&(mode==="notes"||Math.abs(cents)>AMOUNT_MAX)){const semis=Math.trunc(cents/100);return{semis,fine:cents-semis*100,amount:0,lost:false}}
+  const amount=Math.max(-AMOUNT_MAX,Math.min(AMOUNT_MAX,cents));
+  return{semis:0,fine:0,amount,lost:amount!==cents};
+}
+function setTune(rack,tune){
+  if(!tune||(!tune.fine&&!tune.amount))return rack;
+  const r=rack.slice(),v=new DataView(r.buffer);
+  let at=0;while(at<r.length-4&&!(r[at]===80&&r[at+1]===82&&r[at+2]===77&&r[at+3]===83))at++;
+  if(at>=r.length-4)throw Error("Falta PRMS");
+  v.setFloat32(at+8+4*4,0.5+tune.fine/200,true);
+  v.setFloat32(at+8+4*26,Math.max(0,Math.min(1,0.5+tune.amount*AMOUNT_PER_CENT)),true);
+  return r;
+}
+// volumen y paneo del canal de FL -> rack de Mobile (0.8531 = volumen por defecto de Mobile)
+function setLevel(rack,level){
+  if(!level)return rack;
+  const r=rack.slice(),v=new DataView(r.buffer);
+  for(let i=0;i<r.length-16;i++)if(r[i]===82&&r[i+1]===80&&r[i+2]===82&&r[i+3]===77){
+    v.setFloat32(i+8,Math.min(1,0.8531*level.vol/10000),true);
+    v.setFloat32(i+12,Math.max(0,Math.min(1,level.pan/12800)),true);break}
+  return r;
+}
+function buildFLM(name,tempo,tracks,audio=[]){
+  const t=Uint8Array.from(atob(TPL),c=>c.charCodeAt(0)),td=new DataView(t.buffer);
+  const block=o=>t.slice(o,o+8+td.getUint32(o+4,true)); // etiqueta + tamaño + datos
+  const find=(b,tag,from=0)=>{for(let i=from;i<b.length-3;i++)if([0,1,2,3].every(k=>b[i+k]===tag.charCodeAt(k)))return i;throw Error("Falta "+tag)};
+  // plantilla: cabecera | rack piano | rack bajo | canal master | canal piano | canal bajo
+  const R1=4708,rp=block(R1),rb=block(R1+rp.length),mo=R1+rp.length+rb.length,master=block(mo);
+  const cp=block(mo+master.length),cb=block(mo+master.length+cp.length);
+  const head=t.slice(0,R1),hd=new DataView(head.buffer);
+  head.fill(0,20,148);head.set(new TextEncoder().encode(name).slice(0,100),20);
+  hd.setFloat64(276,tempo,true);hd.setUint32(12,tracks.length+audio.length,true);hd.setUint32(366,tracks.length+audio.length+1,true);
+  const end=tracks.reduce((m,k)=>k.notes.reduce((x,n)=>Math.max(x,n.pos+n.len),m),4),bars=Math.ceil(end/4)*4;
+  const used=new Set();
+  const chans=tracks.map((track,idx)=>{
+    const src=track.bass?cb:cp,sd=new DataView(src.buffer);
+    const clip=find(src,"CLIP"),ev=find(src,"EVN2",clip),old=sd.getUint32(ev+4,true);
+    const size=2+20*track.notes.length,delta=size-old;
+    const out=new Uint8Array(src.length+delta);
+    out.set(src.slice(0,ev+8));out.set(src.slice(ev+8+old),ev+8+size);
+    const v=new DataView(out.buffer),trk=find(out,"TRKH");
+    for(const o of[0,trk,clip])v.setUint32(o+4,v.getUint32(o+4,true)+delta,true);
+    v.setUint32(ev+4,size,true);v.setUint16(ev+8,20,true);
+    let found=false;for(let i=clip+8;i<ev-7;i++)if(v.getFloat64(i,true)===8){v.setFloat64(i,bars,true);found=true;break}
+    if(!found)throw Error("No encontré el largo del clip");
+    if(used.has(src))crypto.getRandomValues(out.subarray(1088,1104)); // identificador propio
+    used.add(src);v.setUint8(1104,idx+1);
+    track.notes.forEach((n,k)=>{const o=ev+10+20*k;
+      v.setUint32(o,Math.round(n.pos*TICKS),true);v.setFloat64(o+4,n.len,true);
+      out[o+12]=n.key;out[o+14]=Math.min(255,Math.round(n.vel*2.04));
+      out.set([0x7f,0xff,0x7f,0,n.slide?1:0],o+15)});
+    return out;
+  });
+  let link=1;const achans=audio.map((a,i)=>{const o=audioTrack(a,tracks.length+i+1,link);link+=a.clips.length;return o});
+  const parts=[head,...tracks.map(k=>setLevel(setTune(rackFor(k.bass?rb:rp,k),k.tune),k.level)),...audio.map(a=>setLevel(unb(ARACK),a.level)),master,...chans,...achans];
+  const out=new Uint8Array(parts.reduce((a,p)=>a+p.length,0));
+  let at=0;for(const p of parts){out.set(p,at);at+=p.length}
+  return out;
+}
+// canales que se van a convertir, con una sugerencia de instrumento
+// valor (0..1) de un clip de automatización a tantos beats de su comienzo
+function autoValue(pts,beat){
+  let x=0;
+  for(let k=0;k<pts.length;k++){const p=pts[k],nx=x+p.dx;
+    if(beat<nx&&k){const a=pts[k-1];
+      if(p.mode===2)return a.v; // "hold"
+      let f=(beat-x)/p.dx;const q=-p.t*Math.log(1e6);
+      if(p.mode===0&&Math.abs(q)>1e-6)f=Math.expm1(q*f)/Math.expm1(q);
+      else if(p.mode===1||p.mode===12){const r=Math.pow((1+p.t)/(1-p.t),1.7),h=u=>u*r/(1-u+u*r);f=f<.5?h(2*f)/2:1-h(2-2*f)/2}
+      return a.v+(p.v-a.v)*f}
+    x=nx}
+  return pts[pts.length-1].v;
+}
+// si el tempo cambia, devuelve cómo correr cada posición para que suene igual a un BPM fijo
+function tempoWarp(flp,end){
+  const{items,autos,tempoSrc,levels}=flp,start=flp.tempo||140;
+  const clips=items.filter(c=>!c.pat&&!c.muted&&tempoSrc.has(c.ch)&&autos.get(c.ch)?.length).sort((a,b)=>a.pos-b.pos);
+  if(!clips.length)return null;
+  const bpmAt=beat=>{let c=null;for(const x of clips){if(x.pos>beat)break;c=x}
+    if(!c)return start;
+    const l=levels.get(c.ch)||{pan:0,vol:12800},v=autoValue(autos.get(c.ch),c.startBeat+Math.min(beat-c.pos,c.len-1e-6));
+    return 10+512*(l.pan+v*(l.vol-l.pan))/12800};
+  const STEP=1/64,base=Math.round(bpmAt(STEP/2)*1000)/1000,n=Math.ceil((Math.max(end,...clips.map(c=>c.pos+c.len))+4)/STEP),acc=new Float64Array(n+1);
+  let min=Infinity,max=0;
+  for(let k=0;k<n;k++){const bpm=bpmAt((k+.5)*STEP);min=Math.min(min,bpm);max=Math.max(max,bpm);acc[k+1]=acc[k]+STEP*base/bpm}
+  const at=beat=>{const x=Math.max(0,beat)/STEP,k=Math.min(n-1,Math.floor(x));return acc[k]+(acc[k+1]-acc[k])*(x-k)};
+  return{base,min,max,at};
+}
+function analyze(bytes){
+  const flp=parseFLP(bytes),{pats,names,items,plugins,data,levels,samples}=flp;
+  const warn=[],all=[];
+  const list=[...pats].filter(p=>p[1].length).sort((a,b)=>a[0]-b[0]);
+  const clips=items.filter(c=>c.pat&&!c.muted);
+  if(clips.length){
+    for(const c of clips)for(const n of pats.get(c.pat)||[]){
+      const at=n.pos-c.off;if(at<0||at>=c.len)continue;
+      all.push({...n,pos:c.pos+at,len:Math.min(n.len||c.len-at,c.len-at)})}
+  }else if(list.length){
+    for(const n of list[0][1])all.push({...n});
+    if(list.length>1)warn.push(`La playlist está vacía y hay ${list.length} patrones: solo se convirtió el primero.`);
+  }
+  const audioBy=new Map();let skipped=0;
+  for(const c of items.filter(c=>!c.pat&&!c.muted).sort((a,b)=>a.pos-b.pos)){
+    if(!samples.get(c.ch)){if(!flp.tempoSrc.has(c.ch))skipped++;continue}
+    if(!audioBy.has(c.ch))audioBy.set(c.ch,[]);audioBy.get(c.ch).push({pos:c.pos,len:c.len,startMs:c.startMs})}
+  if(skipped)warn.push("Los clips de automatización no se pasan.");
+  const audio=[...audioBy].sort((a,b)=>a[0]-b[0]).map(([ch,clips])=>({clips,name:names.get(ch)||"Audio "+ch,sample:samplePath(samples.get(ch)),path:samples.get(ch),level:levels.get(ch)||{pan:6400,vol:10000}}))
+    .flatMap(t=>{ // dos clips que se pisan no van en la misma pista
+      const lanes=[];
+      for(const c of t.clips){let l=lanes.find(l=>l.end<=c.pos+.001);if(!l)lanes.push(l={clips:[]});l.clips.push(c);l.end=c.pos+c.len}
+      return lanes.map((l,i)=>({...t,clips:l.clips,name:i?t.name+" "+(i+1):t.name}))});
+  const by=new Map();
+  for(const n of all.sort((a,b)=>a.pos-b.pos)){if(!by.has(n.ch))by.set(n.ch,[]);by.get(n.ch).push(n)}
+  // los Slicex van siempre, aunque no tengan notas, para generar su .dwp
+  const wavs=new Map();
+  for(const[ch,p]of plugins)if(/slicex/i.test(p)){const w=embeddedWav(data.get(ch));
+    if(w){wavs.set(ch,w);if(!by.has(ch))by.set(ch,[])}
+    else warn.push(`${names.get(ch)||"Slicex"}: no encontré el audio dentro del FLP.`)}
+  if(!audio.length&&!all.length&&!wavs.size)throw Error("El FLP no tiene notas, audios ni canales Slicex");
+  for(const ch of by.keys())if(samples.get(ch)&&!wavs.has(ch))warn.push(`${names.get(ch)}: es un sample tocado con notas; todavía va como instrumento.`);
+  const channels=[...by].sort((a,b)=>a[0]-b[0]).map(([ch,notes])=>{
+    const name=names.get(ch)||"Canal "+(ch+1),txt=name+" "+(plugins.get(ch)||"");
+    const suggest=wavs.has(ch)?"slicex":/bass|bajo|808/i.test(txt)?"bass":/e-?key|electric|rhodes/i.test(txt)?"electric":"piano";
+    return{ch,name,notes,wav:wavs.get(ch),suggest,level:levels.get(ch)||{pan:6400,vol:10000}}})
+    .flatMap(c=>{ // en FL cada color de nota es un grupo aparte (sus slides solo lo afectan a él)
+      const groups=new Map();for(const n of c.notes){if(!groups.has(n.color))groups.set(n.color,[]);groups.get(n.color).push(n)}
+      if(groups.size<2)return[c];
+      warn.push(`${c.name}: tiene notas de ${groups.size} colores; cada color va en su propia pista.`);
+      return[...groups.values()].sort((x,y)=>y.length-x.length).map((notes,i)=>({...c,notes,dwpName:c.name,name:i?`${c.name} (color ${i+1})`:c.name}))});
+  const end=Math.max(0,...items.map(c=>c.pos+c.len),all.reduce((m,n)=>Math.max(m,n.pos+n.len),0));
+  if(flp.tempoRec)warn.push("Hay cambios de tempo grabados dentro de un patrón: esos no se acomodan.");
+  return{tempo:flp.tempo,channels,audio,warn,warp:tempoWarp(flp,end)};
+}
+async function makeDwp(wav,name,onProgress,rateDiv){
+  const info=W2D.parseWav(wav.buffer.slice(wav.byteOffset,wav.byteOffset+wav.byteLength));
+  const out=await W2D.buildDwp(info,name,DWPTPL,onProgress,{yield:true,trim:true,loop:false,rateDiv:rateDiv||1,loopBits:16});
+  const m=info.markers,total=!m.length?1:m.length+(info.includeIntro&&m[0]>0?1:0);
+  return{file:out.name+".dwp",parts:out.parts,regions:out.regions.length,base:out.regions[0].note,total};
+}
+function wavFile(chans,rate){
+  const n=chans[0].length,ch=chans.length,out=new Uint8Array(44+n*ch*2),v=new DataView(out.buffer);
+  const tag=(o,t)=>{for(let i=0;i<4;i++)out[o+i]=t.charCodeAt(i)};
+  tag(0,"RIFF");v.setUint32(4,out.length-8,true);tag(8,"WAVE");tag(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);
+  v.setUint32(24,rate,true);v.setUint32(28,rate*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);tag(36,"data");v.setUint32(40,n*ch*2,true);
+  for(let i=0;i<n;i++)for(let c=0;c<ch;c++)v.setInt16(44+(i*ch+c)*2,Math.max(-32768,Math.min(32767,Math.round(chans[c][i]*32767))),true);
+  return out;
+}
+function zip(files){
+  const crc=d=>{let c=-1;for(const x of d){c^=x;for(let k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1))}return(c^-1)>>>0};
+  const rec=(size,fields)=>{const b=new Uint8Array(size),v=new DataView(b.buffer);for(const[o,n,x]of fields)n===2?v.setUint16(o,x,true):v.setUint32(o,x,true);return b};
+  const parts=[],dir=[];let at=0;
+  for(const f of files){
+    const name=new TextEncoder().encode(f.name),c=crc(f.data),len=f.data.length;
+    const local=rec(30,[[0,4,0x04034b50],[4,2,20],[6,2,0x800],[14,4,c],[18,4,len],[22,4,len],[26,2,name.length]]);
+    const central=rec(46,[[0,4,0x02014b50],[4,2,20],[6,2,20],[8,2,0x800],[16,4,c],[20,4,len],[24,4,len],[28,2,name.length],[42,4,at]]);
+    parts.push(local,name,f.data);dir.push(central,name);at+=30+name.length+len;
+  }
+  const dlen=dir.reduce((a,x)=>a+x.length,0);
+  return join(...parts,...dir,rec(22,[[0,4,0x06054b50],[8,2,files.length],[10,2,files.length],[12,4,dlen],[16,4,at]]));
+}
+// genera un .wav por cada trozo que no empieza al principio del audio
+async function sliceAudio(audio,tempo,load){
+  const slices=new Map(),missing=new Set();
+  const tracks=[];
+  for(const t of audio){
+    const file=t.path.replace(/\\/g,"/").split("/").pop(),clips=[];
+    let buf=null;
+    let problem=null;
+    if(t.clips.some(c=>c.startMs))try{buf=load?await load(file):null}catch(e){problem=e.message}
+    for(const c of t.clips){
+      if(!c.startMs){clips.push(c);continue}
+      if(!buf){missing.add(problem?`${file} (${problem})`:file);clips.push(c);continue}
+      const ms=c.len*60000/tempo,base=file.replace(/\.[^.]+$/,"").replace(/[^\p{L}\p{N} _.-]/gu,"").slice(0,40);
+      const wav=`${base}_${Math.round(c.startMs)}_${Math.round(ms)}.wav`,rel="My Instruments/FLP a FLM/"+wav;
+      if(!slices.has(rel)){
+        const a=Math.min(buf.length-1,Math.round(c.startMs/1000*buf.sampleRate)),z=Math.min(buf.length,a+Math.max(1,Math.round(ms/1000*buf.sampleRate)));
+        const chans=Array.from({length:Math.min(2,buf.numberOfChannels)},(_,k)=>buf.getChannelData(k).slice(a,z));
+        const fade=Math.min(64,chans[0].length>>1); // evita el clic en los bordes
+        for(const d of chans)for(let i=0;i<fade;i++){d[i]*=i/fade;d[d.length-1-i]*=i/fade}
+        slices.set(rel,wavFile(chans,buf.sampleRate));
+      }
+      clips.push({...c,sample:{rel,builtin:false}});
+    }
+    tracks.push({...t,clips});
+  }
+  return{tracks,files:[...slices].map(([name,data])=>({name,data})),missing:[...missing]};
+}
+// lee WAV (PCM, float o con Ogg/MP3 adentro) y, si no, lo que entienda el navegador
+async function decodeAudio(buf){
+  const u=new Uint8Array(buf),v=new DataView(buf),tag=o=>String.fromCharCode(...u.subarray(o,o+4));
+  const browser=b=>new OfflineAudioContext(2,1,44100).decodeAudioData(b);
+  if(u.length>12&&tag(0)==="RIFF"&&tag(8)==="WAVE"){
+    let fmt=null,data=null;
+    for(let o=12;o+8<=u.length;){const n=v.getUint32(o+4,true);
+      if(tag(o)==="fmt ")fmt=v.getUint16(o+8,true);if(tag(o)==="data")data=[o+8,Math.min(n,u.length-o-8)];o+=8+n+(n&1)}
+    if([1,3,0xfffe].includes(fmt)){
+      const w=W2D.parseWav(buf),scale=1/32768;
+      return{sampleRate:w.fmt.rate,length:w.frames,numberOfChannels:w.fmt.channels,
+        getChannelData:c=>{const d=new Float32Array(w.frames);for(let i=0;i<w.frames;i++)d[i]=w.read(i,c)*scale;return d}};
+    }
+    try{if(data)return await browser(buf.slice(data[0],data[0]+data[1]))}catch(e){}
+    try{return await browser(buf.slice(0))}catch(e){throw Error("WAV comprimido (tipo "+fmt+") que el navegador no puede leer")}
+  }
+  return browser(buf.slice(0));
+}
+// Mobile no abre el proyecto con slides como los permite FL: se dejan solo como los escribe él mismo
+function mobileNotes(list,slides){
+  const q=list.map(n=>({...n,a:Math.round(n.pos*TICKS),z:Math.round((n.pos+(n.len>0?n.len:.25))*TICKS),vel:Math.max(1,n.vel)})).sort((x,y)=>x.a-y.a);
+  // dos notas en la misma tecla no se pueden pisar
+  const last=new Map(),base=[];
+  for(const n of q.filter(n=>!n.slide)){const p=last.get(n.key);if(p&&p.z>n.a)p.z=n.a;last.set(n.key,n);base.push(n)}
+  const notes=base.filter(n=>n.z>n.a),kept=[];
+  if(slides){let from=0;const on=[];let prev=null,k=0;
+    for(const s of q.filter(n=>n.slide)){
+      let at=prev?Math.max(s.a,prev.a+1):s.a; // dos slides no pueden empezar juntos
+      for(;;){ // tiene que empezar después de la nota de abajo
+        while(k<notes.length&&notes[k].a<=at)on.push(notes[k++]);
+        if(!on.some(n=>n.a===at&&n.z>at))break;at++}
+      for(let i=on.length-1;i>=0;i--)if(on[i].z<=at)on.splice(i,1);
+      if(!on.length)continue; // sin nota debajo no suena ni en FL
+      s.a=at;s.z=Math.min(Math.max(s.z,at+1),Math.max(...on.map(n=>n.z))); // los muy cortos duran lo mínimo
+      if(prev&&prev.z>at)prev.z=at; // un slide a la vez
+      kept.push(s);prev=s}}
+  return[...notes,...kept].sort((x,y)=>x.a-y.a).map(({a,z,...n})=>({...n,pos:a/TICKS,len:(z-a)/TICKS}));
+}
+async function convert(a,name,choices,opt){
+  if(a.warp&&opt.warp!==false){const w=a.warp,move=x=>{const pos=w.at(x.pos);return{...x,pos,len:x.len>0?w.at(x.pos+x.len)-pos:x.len}};
+    a={...a,tempo:w.base,channels:a.channels.map(c=>({...c,notes:c.notes.map(move)})),audio:a.audio.map(t=>({...t,clips:t.clips.map(move)}))};
+    a.warn.push(`El tempo cambia entre ${Math.round(w.min)} y ${Math.round(w.max)} BPM: las notas y los clips se acomodaron a ${w.base} BPM.`)}
+  const files=[],made=new Map(),info=[`Tempo ${a.tempo||140}`],tracks=[];
+  // si la octava elegida saca notas del teclado, se corre la misma para todos los instrumentos
+  let octave=opt.shift,low=127,high=0;
+  a.channels.forEach((c,i)=>{if((choices[i]?choices[i].type:c.suggest)!=="slicex")for(const n of c.notes){low=Math.min(low,n.key);high=Math.max(high,n.key)}});
+  while(high+octave>127&&low+octave-12>=0)octave-=12;
+  while(low+octave<0&&high+octave+12<=127)octave+=12;
+  if(octave!==opt.shift)a.warn.push("Había notas muy agudas o muy graves: se cambió la octava de los instrumentos para no perder ninguna.");
+  for(const[k,c]of a.channels.entries()){
+    const choice=choices[k]||{type:c.suggest},inst={release:opt.release??0.18};
+    let shift=octave,notes=c.notes,limit=128;
+    if(choice.type==="slicex"){
+      const d=made.get(c.wav)||await makeDwp(c.wav,c.dwpName||c.name,opt.progress,opt.rateDiv);
+      if(!made.has(c.wav)&&files.some(f=>f.file===d.file))d.file=d.file.replace(".dwp"," "+(k+1)+".dwp");
+      if(!made.has(c.wav)){made.set(c.wav,d);files.push(d)}inst.dwp=d.file;
+      shift=opt.slicexShift; // cada nota conserva su tecla, como en FL
+      if(d.total>d.regions){limit=d.base+d.regions;a.warn.push(`${c.name}: tiene ${d.total} cortes; se usaron los primeros ${d.regions}.`)}
+      info.push(`${c.name} → ${d.file} (${d.regions} cortes, ${c.notes.length} notas)`);
+    }else if(choice.type==="own"){
+      if(!choice.file)throw Error("Elegí el .dwp de "+c.name);
+      inst.dwp=choice.file;info.push(`${c.name} → ${choice.file} (${c.notes.length} notas)`);
+    }else{inst.preset=choice.type;info.push(`${c.name} → ${choice.type==="bass"?"Bass Attack":PRESETS[choice.type]} (${c.notes.length} notas)`)}
+    const cents=c.level.cents||0,tune=tunePlan(cents,opt.tune||"amount",choice.type==="slicex");
+    shift+=tune.semis;
+    if(cents&&opt.tune!=="off"){const sign=x=>(x>0?"+":"")+x;
+      if(tune.amount)info.push(`${c.name}: ${sign(cents)} centésimas → FRQ ENV Amount (aproximado)`);
+      else if(tune.semis)info.push(`${c.name}: ${sign(cents)} centésimas → ${sign(tune.semis)} semitonos y Fine tune ${sign(tune.fine)}`);
+      else info.push(`${c.name}: ${sign(cents)} centésimas → Fine tune ${sign(tune.fine)}`);
+      if(tune.lost)a.warn.push(`${c.name}: las centésimas pasan el máximo de Amount; quedó al máximo.`)}
+    notes=notes.map(n=>({...n,key:n.key+shift})).filter(n=>n.key>=0&&n.key<limit);
+    if(notes.length<c.notes.length)a.warn.push(`${c.name}: ${c.notes.length-notes.length} notas quedaron fuera del límite y no se agregaron.`);
+    const had=notes.filter(n=>n.slide).length;notes=mobileNotes(notes,opt.slides!==false);
+    const left=notes.filter(n=>n.slide).length;
+    if(had>left)a.warn.push(opt.slides===false?`${c.name}: sin slides (${had} quitados).`:`${c.name}: ${had-left} de ${had} slides no se pasaron porque Mobile no los admite así.`);
+    tracks.push({...inst,tune,level:c.level,bass:choice.type==="bass",notes});
+  }
+  for(const t of a.audio)info.push(`${t.name}: ${t.clips.length} clips de audio → ${t.sample.builtin?"incluido en Mobile":"FLM User Files/"+t.sample.rel}`);
+  if(!a.tempo)a.warn.push("No encontré el tempo: quedó en 140.");
+  if(opt.tune!=="off")for(const t of a.audio)if(t.level.cents)a.warn.push(`${t.name}: las centésimas no se aplican a los clips de audio.`);
+  const cut=await sliceAudio(a.audio,a.tempo||140,opt.load);
+  if(cut.files.length)info.push(`${cut.files.length} trozos cortados: descomprimí el ZIP dentro de FLM User Files.`);
+  if(cut.missing.length)info.push(`NO SE PUDIERON CORTAR (faltan o no se pueden leer) (sus clips arrancan desde el principio): ${cut.missing.join(", ")}`);
+  return{zip:cut.files.length?zip(cut.files):null,flm:buildFLM(name,a.tempo||140,tracks,cut.tracks),dwps:files,info:[...info,...a.warn].join("\n")};
+}
+if(typeof document!=="undefined"){
+  const $=id=>document.getElementById(id);
+  const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+  const log=(s,error)=>{$("log").textContent=s;$("log").classList.toggle("error",!!error)};
+  let state=null,urls=[];
+  const clearResults=()=>{urls.forEach(URL.revokeObjectURL);urls=[];$("out").textContent="";$("summary").textContent="";$("results").hidden=true};
+  const link=(parts,file,label)=>{const a=el("a",{href:URL.createObjectURL(new Blob(parts,{type:/\.zip$/i.test(file)?"application/zip":"application/octet-stream"})),download:file},el("span",{textContent:label+" "+file}),el("span",{textContent:"↓"}));urls.push(a.href);$("out").append(a)};
+  const showAudio=()=>{if(!state)return;
+    // solo se piden los originales de las pistas marcadas
+    state.need=[...new Set(state.a.audio.filter((t,i)=>state.audioOn[i].checked&&t.clips.some(c=>c.startMs)).map(t=>t.path.split(/[\\/]/).pop()))];
+    $("audiobox").hidden=!state.need.length;const have=[...$("af").files].map(f=>f.name.toLowerCase()),miss=state.need.filter(n=>!have.includes(n.toLowerCase()));
+    $("afbox").classList.toggle("done",!miss.length);$("afname").textContent=miss.length?"Elegir audios":"Audios listos ✓";
+    $("afhint").textContent=miss.length?"Faltan: "+miss.join(", "):state.need.join(", ")};
+  $("af").onchange=()=>{clearResults();showAudio()};
+  $("f").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    clearResults();state=null;$("list").textContent="";for(const id of["step2","opts","bar","audiobox"])$(id).hidden=true;
+    $("flpbox").classList.remove("done");log("Leyendo el proyecto…");
+    try{const a=analyze(new Uint8Array(await f.arrayBuffer())),rows=[],audioOn=[];
+      // casilla para elegir qué pistas se exportan
+      const pick=title=>{const on=el("input",{type:"checkbox",checked:true});on.onchange=()=>{clearResults();on.closest(".track").classList.toggle("off",!on.checked);showAudio()};
+        return{on,label:el("label",{className:"pick"},on,el("strong",{textContent:title}))}};
+      const all=v=>()=>{for(const x of $("list").querySelectorAll(".pick input")){x.checked=v;x.onchange()}};
+      $("list").append(el("div",{className:"allnone"},el("button",{type:"button",textContent:"Marcar todas",onclick:all(true)}),el("button",{type:"button",textContent:"Desmarcar todas",onclick:all(false)})));
+      for(const c of a.channels){
+        const sel=el("select",{ariaLabel:"Instrumento de "+c.name}),own=el("input",{type:"file",accept:".dwp"});
+        const opts=[["piano","Grand Piano"],["electric","Piano eléctrico"],["bass","Bass Attack"],["own","Un .dwp mío"]];
+        if(c.wav)opts.unshift(["slicex","Crear .dwp desde Slicex"]);
+        for(const[v,t]of opts)sel.add(new Option(t,v));sel.value=c.suggest;
+        const title=el("strong",{textContent:"Elegir archivo .dwp"}),box=el("label",{className:"file",hidden:true},title,own);
+        own.onchange=()=>{clearResults();box.classList.toggle("done",!!own.files[0]);title.textContent=own.files[0]?own.files[0].name:"Elegir archivo .dwp"};
+        sel.onchange=()=>{clearResults();box.hidden=sel.value!=="own"};
+        const p=pick("🎹 "+c.name);$("list").append(el("div",{className:"track"},p.label,el("small",{textContent:c.notes.length+" notas"}),sel,box));rows.push({sel,own,on:p.on});
+        if(c.wav){const file=(c.name.replace(/[^\p{L}\p{N} _.-]/gu,"").trim().slice(0,60)||"slicex")+".wav";
+          const b=el("button",{type:"button",className:"extra",textContent:`Extraer audio del Slicex (${(c.wav.length/1048576).toFixed(1)} MB)`});
+          b.onclick=()=>{const a=el("a",{href:URL.createObjectURL(new Blob([c.wav],{type:"audio/wav"})),download:file});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
+          $("list").lastChild.append(b)}}
+      for(const t of a.audio){const p=pick("🔊 "+t.name);audioOn.push(p.on);$("list").append(el("div",{className:"track"},p.label,el("small",{textContent:t.clips.length+" clips de audio"})))}
+      const need=[...new Set(a.audio.filter(t=>t.clips.some(c=>c.startMs)).map(t=>t.path.split(/[\\/]/).pop()))];
+      state={a,rows,audioOn,need,name:f.name.replace(/\.flp$/i,"")};
+      $("af").value="";showAudio();
+      $("flpbox").classList.add("done");$("flpname").textContent=f.name+" ✓";$("flphint").textContent="Tocá para cambiar de proyecto";
+      for(const id of["step2","opts","bar"])$(id).hidden=false;log("");
+    }catch(x){$("flpname").textContent="Tocá para elegir un .flp";log("No pude leer el proyecto: "+x.message,true)}e.target.value=""};
+  for(const id of["oct","soct","rel","dwpq","clips","slides","warp","tune"])$(id).onchange=clearResults;
+  $("go").onclick=async()=>{clearResults();log("");$("go").disabled=true;$("f").disabled=true;$("go").textContent="Convirtiendo…";
+    try{const picked=state.rows.map(r=>r.on.checked);
+      const channels=state.a.channels.filter((c,i)=>picked[i]),audio=+$("clips").value?state.a.audio.filter((t,i)=>state.audioOn[i].checked):[];
+      if(!channels.length&&!audio.length)throw Error("Marcá al menos una pista");
+      const choices=state.rows.filter((r,i)=>picked[i]).map(r=>({type:r.sel.value,file:r.own.files[0]&&r.own.files[0].name}));
+      const r=await convert({...state.a,channels,audio,warn:[...state.a.warn]},state.name,choices,{shift:+$("oct").value,release:+$("rel").value,slicexShift:+$("soct").value,rateDiv:+$("dwpq").value,slides:$("slides").value==="1",warp:$("warp").value==="1",tune:$("tune").value,
+        load:async file=>{const f=[...$("af").files].find(f=>f.name.toLowerCase()===file.toLowerCase());return f?decodeAudio(await f.arrayBuffer()):null},
+        progress:p=>{$("prog").hidden=false;$("prog").value=p;$("go").textContent=`Creando .dwp… ${Math.round(p*100)}%`}});
+      link([r.flm],state.name+".flm","Proyecto:");for(const d of r.dwps)link(d.parts,d.file,"Instrumento:");if(r.zip)link([r.zip],state.name+" audios.zip","Audios:");
+      const steps=["Guardá el .flm en FLM User Files y abrilo desde Mobile."];
+      if(r.dwps.length||choices.some(c=>c.type==="own"))steps.unshift("Copiá los .dwp a FLM User Files/My SoundFonts.");
+      if(r.zip)steps.unshift("Descomprimí el ZIP dentro de FLM User Files.");
+      if(audio.some(t=>!t.sample.builtin))steps.unshift("Copiá tus audios a las carpetas que aparecen abajo.");
+      $("where").textContent="";steps.forEach((s,i)=>$("where").append(el("div",{textContent:`${i+1}. ${s}`})));
+      for(const line of r.info.split("\n"))$("summary").append(el("li",{textContent:line,className:/FALTA|NO SE|solo se|no se pasan|No encontré|todavía|muy agudas/.test(line)?"warn":""}));
+      $("results").hidden=false;$("results").scrollIntoView({behavior:"smooth"});
+    }catch(x){log("No se pudo convertir: "+x.message,true);$("log").scrollIntoView({block:"center"})}
+    $("go").disabled=false;$("f").disabled=false;$("go").textContent="Convertir";$("prog").hidden=true};
+}
+</script><script>
+/* Downgrader FLP -> FL 20.9. Reglas de conversión adaptadas de FLPKit (https://github.com/LexonBlackzz/FLPKit),
+   (c) sus autores, licencia GPL-3.0-or-later. Esta parte se distribuye bajo la misma licencia. */
+function dgDowngrade(buf){
+  const src=new Uint8Array(buf),dv=new DataView(src.buffer,src.byteOffset,src.byteLength),tag=o=>String.fromCharCode(...src.subarray(o,o+4));
+  if(src.length<22||tag(0)!=="FLhd"||tag(14)!=="FLdt")throw Error("No parece un archivo .flp");
+  const ev=[];let o=22;
+  while(o<src.length){const id=src[o++];let n=id<64?1:id<128?2:id===172?3:id<192?4:0;
+    if(id>=192){let s=0,b;do{b=src[o++];n+=(b&127)*2**s;s+=7}while(b&128)}
+    if(o+n>src.length)throw Error("El .flp está cortado o dañado");
+    ev.push({id,d:src.slice(o,o+n)});o+=n}
+  const ascii=d=>String.fromCharCode(...d).replace(/\0+$/,"");
+  const text=d=>(d.length>1&&d[1]===0?new TextDecoder("utf-16le").decode(d):ascii(d)).replace(/\0+$/,"");
+  const verStr=ev[0]&&ev[0].id===199?ascii(ev[0].d):"";
+  const sv=verStr.split(".").map(Number);
+  const ge=(a,b)=>{for(let i=0;i<4;i++)if((a[i]||0)!==(b[i]||0))return (a[i]||0)>(b[i]||0);return true};
+  if(!verStr)throw Error("No pude leer la versión del proyecto");
+  if(!ge(sv,[21]))return{version:verStr,same:true};
+  /* IDs de evento que existen en FL 20.9; el resto se descarta */
+  const known=new Set([0,9,10,11,12,15,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,64,65,66,67,69,70,71,72,73,74,75,76,77,80,83,84,85,86,87,88,89,91,92,93,94,95,97,98,99,100,128,129,131,132,133,135,138,139,140,142,143,144,145,146,147,148,149,150,151,152,154,155,156,157,158,159,162,164,165,166,192,193,194,195,196,197,198,199,200,201,202,203,204,205,206,207,209,210,211,212,213,215,216,217,218,219,221,223,224,225,226,227,228,229,230,231,233,234,235,236,237,238,239,241]);
+  const newPlugins=new Set(["Fruity Voltage Controller","Hyper Chorus","Spreader","Kepler","LuxeVerb","Luxeverb","Low Lifter","Transporter","Emphasis","Emphasizer","Fruity HTML NoteBook","Vintage Phaser"]);
+  const warn=new Set(),tooNew=new Set(),u32=(d,p)=>new DataView(d.buffer,d.byteOffset).getUint32(p,true),
+    put32=(d,p,v)=>new DataView(d.buffer,d.byteOffset).setUint32(p,v,true),f32=(d,p)=>new DataView(d.buffer,d.byteOffset).getFloat32(p,true);
+  const join=a=>{const r=new Uint8Array(a.reduce((s,x)=>s+x.length,0));let p=0;for(const x of a){r.set(x,p);p+=x.length}return r};
+  const records=b=>{const r=[];let p=0;while(p<b.length){if(p+12>b.length)return null;const id=u32(b,p),n=u32(b,p+4)+u32(b,p+8)*4294967296;if(p+12+n>b.length)return null;r.push([id,b.slice(p+12,p+12+n)]);p+=12+n}return r};
+  const putRecords=r=>join(r.map(([id,d])=>{const h=new Uint8Array(12);put32(h,0,id);put32(h,4,d.length);return join([h,d])}));
+  function wrapper(d){
+    if(d.length<4||(u32(d,0)!==12&&u32(d,0)!==13))return null;
+    const recs=records(d.subarray(4));if(!recs)return null;
+    for(const r of recs){const[id,b]=r;
+      if(id===2&&b.length>9)b[9]&=254;
+      else if((id===31||id===32)&&b[0]===1&&!b[1]&&!b[2]&&b[3]===128)b.fill(0,0,4);
+      else if(id===53){
+        if(b[0]===1&&!b[1]&&!b[2]&&!b[3]){const s=records(b.subarray(4));if(!s)return null;r[1]=join([b.slice(0,4),putRecords(s.filter(x=>x[0]!==4))])}
+        else if(b[0]===247&&b[1]===255&&b[2]===255&&b[3]===255&&b.length>4)b[4]&=254;
+        else return null}}
+    const h=new Uint8Array(4);put32(h,0,10);return join([h,putRecords(recs)]);
+  }
+  function midiOut(d){
+    if(d.length<=322)return null;const out=[d.slice(0,322)];out[0][0]=6;let p=322;
+    while(p<d.length&&d[p]!==255){const cc=d[p+1];if(p+25>=d.length)return null;out.push(d.slice(p,p+21));p+=25;
+      const str=()=>{const n=d[p],t=d.slice(p+1,p+1+n);p+=1+n;return t};
+      let name=str(),label=str();if(ascii(name)==="Controller")name=new Uint8Array(0);
+      if(ascii(label)==="CC"&&(cc===7||cc===10))label=new TextEncoder().encode(cc===7?"Volume":"Pan");
+      for(const t of[name,label])out.push(Uint8Array.of(t.length),t)}
+    if(p>=d.length)return null;out.push(d.slice(p));return join(out);
+  }
+  /* direcciones de parámetros del mixer: [id][tipo][destino u16] */
+  function addr(a){
+    const t=a[2]|a[3]<<8;
+    if(t>=0x7000){let track=(t-0x7000)>>6;const slot=t&63;
+      if(track===501)track=126;else if(track>=126)return false;
+      if(a[1]===0x20&&a[0]>=126)return false;
+      const n=0x2000+(track<<6)+slot;a[2]=n&255;a[3]=n>>8;
+      if(a[1]===0x20){a[1]=0x1f;a[0]=(a[0]+64)&255}}
+    else if(a[1]===0x80&&(a[0]===0x6e||a[0]===0x6f)){a[0]-=0x6c;a[1]=0}
+    return true;
+  }
+  const convertRecords=(d,w,at)=>{const keep=[];let lost=0;for(let p=0;p+w<=d.length;p+=w){const r=d.slice(p,p+w);if(at.map(x=>addr(r.subarray(x,x+4))).every(Boolean))keep.push(r);else lost++}
+    if(lost)warn.add("Se quitaron controles o automatizaciones de pistas del mixer 126 en adelante (FL 20 no las tiene).");return join(keep)};
+  let bpm=140,ppq=dv.getUint16(12,true),plugin="",last=-1;const out=[];
+  function playlist(d){
+    if(!d.length)return d;
+    /* tamaño de cada clip: 32 (FL 20), 60 (FL 21), 80 (FL 25) u 88 (FL 26) */
+    const sizes=ge(sv,[26])?[88,80,60]:ge(sv,[25])?[80,88,60]:[60,80,32];
+    const w=sizes.find(w=>d.length%w===0&&Array.from({length:d.length/w},(_,i)=>(d[i*w+4]|d[i*w+5]<<8)===20480).every(Boolean));
+    if(!w)throw Error("No reconozco el formato de la playlist de esta versión ("+verStr+")");
+    const n=d.length/w,res=new Uint8Array(n*32),clips=[];
+    for(let i=0;i<n;i++){const r=d.subarray(i*w,(i+1)*w);res.set(r.subarray(0,32),i*32);
+      const item=r[6]|r[7]<<8;
+      if(item<=20480){clips.push({i,track:r[12]|r[13]<<8,pos:u32(r,0),len:u32(r,8),r});
+        if(w>=80){const g=f32(r,52);if(f32(r,36)>0||f32(r,44)>0||(g>0&&Math.abs(g-1)>.001))warn.add("Los fades y la ganancia propios de cada clip no existen en FL 20: se pierden.")}}}
+    if(w>=80){ /* FL 25+ no superpone clips: el siguiente corta al anterior */
+      clips.sort((a,b)=>a.track-b.track||a.pos-b.pos);
+      for(let k=0;k+1<clips.length;k++){const a=clips[k],b=clips[k+1];
+        if(a.track!==b.track||b.pos<=a.pos||b.pos>=a.pos+a.len)continue;
+        const over=(a.pos+a.len-b.pos)/ppq/bpm*60000-1;
+        if(f32(a.r,44)>=over||f32(b.r,36)>=over)continue;
+        const q=res.subarray(a.i*32,a.i*32+32),len=b.pos-a.pos;put32(q,8,len);
+        const s=f32(q,24),e=f32(q,28);if(s>=0&&e>s)new DataView(q.buffer,q.byteOffset).setFloat32(28,s+(e-s)*len/a.len,true);
+        warn.add("Había clips superpuestos: se recortaron como los reproduce tu FL nuevo.")}}
+    return res;
+  }
+  for(const e of ev){
+    let id=e.id,d=e.d;const prev=last;last=id;
+    if(id===172||(id===0&&prev===172)||id===192)continue;
+    if(id===21)plugin="";
+    if(id===201){plugin=text(d);if(newPlugins.has(plugin))tooNew.add(plugin)}
+    if(id===156&&d.length>=4)bpm=u32(d,0)/1000;
+    if(id===104){id=22;d=d.slice(0,1)}
+    else if(id===213){
+      if(plugin==="MIDI Out"&&d[0]===7){const n=midiOut(d);if(n)d=n;else warn.add("Un MIDI Out no se pudo convertir.")}
+      else if(plugin==="Fruity Wrapper"){if(u32(d,0)!==10){const n=wrapper(d);if(n)d=n;else warn.add("Algún VST usa un formato que no sé convertir: puede no cargar.")}}
+      else if(plugin==="FPC"&&d.length>=48&&d[0]===3&&d[1]===0xe5&&d[2]===0x84&&d[3]===0x1e){d[1]=0xe4;if(d[44]===1&&d[47]===128)d.fill(0,44,48)}
+      else if(plugin==="Fruity Parametric EQ 2"&&d.length===354&&d[0]>=7){d=d.slice(0,350);d[0]=6;d[292]&=1}
+      else if(plugin==="3x Osc"&&d[0]===14&&d.length===460){d=d.slice(0,93);d[0]=13}
+      else if(plugin==="Fruity Compressor"&&d[0]===3&&d.length===36){d=d.slice(0,32);d[0]=2}
+      else if(plugin==="Gross Beat"&&d[2]===9){d=d.slice(0,-1);d[2]=8}
+      else if(plugin&&!["Fruity Limiter","Soundgoodizer","Gross Beat","Fruity Parametric EQ 2","3x Osc","Fruity Compressor","Fruity Free Filter","Fruity Delay 3","Fruity Reeverb 2","Transient Processor","Harmless","Wave Candy","Maximus","MIDI Out"].includes(plugin))
+        warn.add(`Los ajustes de "${plugin}" se copian tal cual: revisá que suene igual.`)}
+    else if(id===233)d=playlist(d);
+    else if(id===235){const n=new Uint8Array(127);n.set(d.subarray(0,127));d=n}
+    else if(id===215){d=d.slice(0,168);
+      if(ge(sv,[24,2,99])&&d.length>=100)put32(d,96,Math.max(0,Math.round(f32(d,96)))>>>0);
+      if(d.length>=112&&u32(d,108)===0xfffffffe)put32(d,108,0xffffffff)}
+    else if(id===212){if(d.length>=4&&u32(d,0)===501)put32(d,0,126);if(d.length>=52)d.fill(0,44,52)}
+    else if(id===238)d=d.slice(0,66);
+    else if(id===216&&!d.length)continue;
+    else if(id===225||id===216||id===223)d=convertRecords(d,12,[4]);
+    else if(id===227){d=convertRecords(d,20,[0,8]);if(!d.length)continue}
+    else if((id===165||id===166)&&d.length===4&&!u32(d,0))d=Uint8Array.of(id===165?3:1,0,0,0);
+    else if(id===199)d=new TextEncoder().encode("20.9.2.2963\0");
+    else if(id===159){d=new Uint8Array(4);put32(d,0,2963)}
+    if(!known.has(id))continue;
+    out.push({id,d});
+  }
+  const body=[];
+  for(const{id,d}of out){const h=[id];if(id>=192){let n=d.length;do{h.push((n%128)|(n>127?128:0));n=Math.floor(n/128)}while(n)}body.push(Uint8Array.from(h),d)}
+  const data=join(body),head=src.slice(0,22);put32(head,18,data.length);
+  const list=[...warn];
+  if(tooNew.size)list.unshift(`Plugins que no existen en FL 20.9 y no van a cargar: ${[...tooNew].join(", ")}.`);
+  return{version:verStr,data:join([head,data]),warnings:list};
+}
+if(typeof document!=="undefined"){
+  const g=id=>document.getElementById(id);
+  g("dgf").onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    const out=g("dgout"),show=(t,cls)=>{const p=document.createElement("p");p.textContent=t;if(cls)p.className=cls;out.append(p)};
+    out.textContent="";g("dgname").textContent=f.name;
+    try{const r=dgDowngrade(await f.arrayBuffer());
+      if(r.same){show(`Este proyecto ya es de FL ${r.version}: no hace falta bajarlo.`);return}
+      const name=f.name.replace(/\.flp$/i,"")+" FL20.flp",url=URL.createObjectURL(new Blob([r.data],{type:"application/octet-stream"}));
+      show(`Guardado con FL ${r.version}. Convertido a FL 20.9.`);
+      const a=document.createElement("a");a.href=url;a.download=name;a.className="dgdl";a.textContent="Descargar "+name;out.append(a);
+      for(const w of r.warnings)show("⚠ "+w,"dgwarn");
+    }catch(err){show("Error: "+err.message,"dgwarn")}
+  };
+}
+</script><script>
+/* Idiomas: se traduce lo que se muestra; el resto de la página sigue en español */
+(()=>{
+if(typeof document==="undefined")return;
+const ROWS=[["Este proyecto se guardó con la versión de prueba de FL Studio y sus datos vienen revueltos: no se puede convertir. Abrilo y guardalo desde un FL Studio registrado.", "This project was saved with the FL Studio trial and its data is scrambled: it cannot be converted. Open and save it from a registered FL Studio.", "Este projeto foi salvo com a versão de teste do FL Studio e os dados vêm embaralhados: não dá para converter. Abra e salve em um FL Studio registrado."], ["Centésimas (más de 100)", "Fine pitch (over 100 cents)", "Centésimos (mais de 100)"], ["FRQ ENV Amount (aproximado)", "FRQ ENV Amount (approximate)", "FRQ ENV Amount (aproximado)"], ["Semitonos + Fine tune (exacto)", "Semitones + Fine tune (exact)", "Semitons + Fine tune (exato)"], ["No pasar las centésimas", "Do not convert fine pitch", "Não converter os centésimos"], ["{}: {} centésimas → FRQ ENV Amount (aproximado)", "{}: {} cents → FRQ ENV Amount (approximate)", "{}: {} centésimos → FRQ ENV Amount (aproximado)"], ["{}: {} centésimas → {} semitonos y Fine tune {}", "{}: {} cents → {} semitones and Fine tune {}", "{}: {} centésimos → {} semitons e Fine tune {}"], ["{}: {} centésimas → Fine tune {}", "{}: {} cents → Fine tune {}", "{}: {} centésimos → Fine tune {}"], ["{}: las centésimas pasan el máximo de Amount; quedó al máximo.", "{}: fine pitch exceeds the Amount maximum; left at maximum.", "{}: os centésimos passam do máximo do Amount; ficou no máximo."], ["{}: las centésimas no se aplican a los clips de audio.", "{}: fine pitch is not applied to audio clips.", "{}: os centésimos não são aplicados aos clipes de áudio."], ["El tempo cambia entre {} y {} BPM: las notas y los clips se acomodaron a {} BPM.", "Tempo changes between {} and {} BPM: notes and clips were fitted to {} BPM.", "O andamento muda entre {} e {} BPM: notas e clipes foram ajustados para {} BPM."], ["Hay cambios de tempo grabados dentro de un patrón: esos no se acomodan.", "There are tempo changes recorded inside a pattern: those are not fitted.", "Há mudanças de andamento gravadas dentro de um pattern: essas não são ajustadas."], ["Cambios de BPM", "BPM changes", "Mudanças de BPM"], ["Acomodar las notas (recomendado)", "Fit the notes (recommended)", "Ajustar as notas (recomendado)"], ["Ignorarlos", "Ignore them", "Ignorar"], ["{}: tiene notas de {} colores; cada color va en su propia pista.", "{}: has notes in {} colors; each color goes on its own track.", "{}: tem notas de {} cores; cada cor vai em sua própria faixa."], ["Había notas muy agudas o muy graves: se cambió la octava de los instrumentos para no perder ninguna.", "Some notes were very high or very low: the instrument octave was changed so none are lost.", "Havia notas muito agudas ou muito graves: a oitava dos instrumentos foi alterada para não perder nenhuma."], ["Marcar todas", "Select all", "Marcar todas"], ["Desmarcar todas", "Select none", "Desmarcar todas"], ["Marcá al menos una pista", "Select at least one track", "Marque ao menos uma faixa"], ["Pasá tus proyectos de FL Studio a FL Studio Mobile.", "Move your FL Studio projects to FL Studio Mobile.", "Passe seus projetos do FL Studio para o FL Studio Mobile."], ["Elegí tu proyecto", "Choose your project", "Escolha seu projeto"], ["Tocá para elegir un .flp", "Tap to choose an .flp", "Toque para escolher um .flp"], ["El archivo no sale de tu teléfono", "The file never leaves your phone", "O arquivo não sai do seu celular"], ["Revisá las pistas", "Check the tracks", "Revise as faixas"], ["Hay audios cortados. Elegí los originales:", "Some audio is trimmed. Pick the original files:", "Há áudios cortados. Escolha os originais:"], ["Elegir audios", "Choose audio files", "Escolher áudios"], ["Audios listos ✓", "Audio ready ✓", "Áudios prontos ✓"], ["Faltan: {}", "Missing: {}", "Faltam: {}"], ["Ajustes de sonido", "Sound settings", "Ajustes de som"], ["Release de los .dwp", ".dwp release", "Release dos .dwp"], ["Corto (recomendado)", "Short (recommended)", "Curto (recomendado)"], ["Muy corto", "Very short", "Muito curto"], ["Largo, como el piano", "Long, like the piano", "Longo, como o piano"], ["Octava de los instrumentos", "Instrument octave", "Oitava dos instrumentos"], ["Octava de Slicex", "Slicex octave", "Oitava do Slicex"], ["Subir una", "One up", "Subir uma"], ["Sin cambios", "No change", "Sem mudança"], ["Bajar una", "One down", "Descer uma"], ["Tamaño de los .dwp de Slicex", "Size of Slicex .dwp files", "Tamanho dos .dwp do Slicex"], ["Calidad completa", "Full quality", "Qualidade total"], ["Liviano: mitad de peso, menos agudos", "Light: half the size, less treble", "Leve: metade do tamanho, menos agudos"], ["Audios de la playlist", "Playlist audio", "Áudios da playlist"], ["Incluirlos", "Include them", "Incluir"], ["No incluirlos (para probar si traban la carga)", "Leave out (to test if they block loading)", "Não incluir (para testar se travam o carregamento)"], ["Quitarlos", "Remove them", "Remover"], ["Octava: dejala así si las notas suenan bien.", "Octave: leave it if the notes sound right.", "Oitava: deixe assim se as notas soam bem."], ["Descargá", "Download", "Baixe"], ["¿Qué se convierte?", "What gets converted?", "O que é convertido?"], ["Tempo (incluidos los cambios de BPM de un clip de automatización), notas y slides, playlist, una pista por canal, volumen y paneo del Channel Rack, Slicex a .dwp (o su audio en .wav) y clips de audio con sus cortes.", "Tempo, notes and slides, playlist, one track per channel, Channel Rack volume and pan, Slicex to .dwp (or its audio as .wav) and audio clips with their cuts.", "Andamento, notas e slides, playlist, uma faixa por canal, volume e pan do Channel Rack, Slicex para .dwp (ou seu áudio em .wav) e clipes de áudio com seus cortes."], ["No se pasan otras automatizaciones, efectos, el mixer, otros plugins ni archivos .rx2.", "Automation, effects, the mixer, other plugins and .rx2 files are not converted.", "Automações, efeitos, mixer, outros plugins e arquivos .rx2 não são convertidos."], ["FLP Downgrader (abrir en un FL más viejo)", "FLP Downgrader (open in an older FL)", "FLP Downgrader (abrir em um FL mais antigo)"], ["Pasa un proyecto de FL 21, 24, 25 o 26 al formato de FL 20.9. Es aparte del convertidor a Mobile. Guardá siempre tu original.", "Turns an FL 21, 24, 25 or 26 project into FL 20.9 format. Separate from the Mobile converter. Always keep your original.", "Converte um projeto do FL 21, 24, 25 ou 26 para o formato do FL 20.9. É separado do conversor para Mobile. Guarde sempre o original."], ["Convertir", "Convert", "Converter"], ["Convirtiendo…", "Converting…", "Convertendo…"], ["Creando .dwp… {}", "Creating .dwp… {}", "Criando .dwp… {}"], ["Leyendo el proyecto…", "Reading the project…", "Lendo o projeto…"], ["Tocá para cambiar de proyecto", "Tap to change project", "Toque para trocar de projeto"], ["Instrumento de {}", "Instrument for {}", "Instrumento de {}"], ["Piano eléctrico", "Electric piano", "Piano elétrico"], ["Un .dwp mío", "My own .dwp", "Um .dwp meu"], ["Crear .dwp desde Slicex", "Create .dwp from Slicex", "Criar .dwp do Slicex"], ["Elegir archivo .dwp", "Choose .dwp file", "Escolher arquivo .dwp"], ["{} notas", "{} notes", "{} notas"], ["{} clips de audio", "{} audio clips", "{} clipes de áudio"], ["Extraer audio del Slicex ({} MB)", "Extract Slicex audio ({} MB)", "Extrair áudio do Slicex ({} MB)"], ["Proyecto: {}", "Project: {}", "Projeto: {}"], ["Instrumento: {}", "Instrument: {}", "Instrumento: {}"], ["Audios: {}", "Audio: {}", "Áudios: {}"], ["Guardá el .flm en FLM User Files y abrilo desde Mobile.", "Save the .flm in FLM User Files and open it from Mobile.", "Salve o .flm em FLM User Files e abra pelo Mobile."], ["Copiá los .dwp a FLM User Files/My SoundFonts.", "Copy the .dwp files to FLM User Files/My SoundFonts.", "Copie os .dwp para FLM User Files/My SoundFonts."], ["Descomprimí el ZIP dentro de FLM User Files.", "Unzip the ZIP inside FLM User Files.", "Descompacte o ZIP dentro de FLM User Files."], ["Copiá tus audios a las carpetas que aparecen abajo.", "Copy your audio files to the folders listed below.", "Copie seus áudios para as pastas indicadas abaixo."], ["No se pudo convertir: {}", "Could not convert: {}", "Não foi possível converter: {}"], ["No pude leer el proyecto: {}", "Could not read the project: {}", "Não consegui ler o projeto: {}"], ["{} → {} ({} cortes, {} notas)", "{} → {} ({} slices, {} notes)", "{} → {} ({} cortes, {} notas)"], ["{} → {} ({} notas)", "{} → {} ({} notes)", "{} → {} ({} notas)"], ["{}: {} clips de audio → {}", "{}: {} audio clips → {}", "{}: {} clipes de áudio → {}"], ["incluido en Mobile", "included in Mobile", "incluído no Mobile"], ["{} trozos cortados: descomprimí el ZIP dentro de FLM User Files.", "{} trimmed pieces: unzip the ZIP inside FLM User Files.", "{} trechos cortados: descompacte o ZIP dentro de FLM User Files."], ["NO SE PUDIERON CORTAR (faltan o no se pueden leer) (sus clips arrancan desde el principio): {}", "COULD NOT TRIM (missing or unreadable) (their clips start from the beginning): {}", "NÃO FOI POSSÍVEL CORTAR (faltam ou não podem ser lidos) (os clipes começam do início): {}"], ["{}: tiene {} cortes; se usaron los primeros {}.", "{}: has {} slices; the first {} were used.", "{}: tem {} cortes; foram usados os primeiros {}."], ["{}: {} notas quedaron fuera del límite y no se agregaron.", "{}: {} notes were over the limit and were not added.", "{}: {} notas ficaram fora do limite e não foram adicionadas."], ["{}: sin slides ({} quitados).", "{}: no slides ({} removed).", "{}: sem slides ({} removidos)."], ["{}: {} de {} slides no se pasaron porque Mobile no los admite así.", "{}: {} of {} slides were not converted because Mobile cannot take them that way.", "{}: {} de {} slides não foram convertidos porque o Mobile não os aceita assim."], ["No encontré el tempo: quedó en 140.", "Tempo not found: set to 140.", "Andamento não encontrado: ficou em 140."], ["La playlist está vacía y hay {} patrones: solo se convirtió el primero.", "The playlist is empty and there are {} patterns: only the first was converted.", "A playlist está vazia e há {} patterns: só o primeiro foi convertido."], ["Los clips de automatización no se pasan.", "Automation clips are not converted.", "Clipes de automação não são convertidos."], ["{}: no encontré el audio dentro del FLP.", "{}: audio not found inside the FLP.", "{}: não encontrei o áudio dentro do FLP."], ["{}: es un sample tocado con notas; todavía va como instrumento.", "{}: a sample played with notes; it still goes as an instrument.", "{}: é um sample tocado com notas; ainda vai como instrumento."], ["Elegí el .dwp de {}", "Choose the .dwp for {}", "Escolha o .dwp de {}"], ["No es un FLP", "Not an FLP", "Não é um FLP"], ["No reconozco el formato de la playlist de este FLP", "Unknown playlist format in this FLP", "Formato de playlist desconhecido neste FLP"], ["El FLP no tiene notas, audios ni canales Slicex", "The FLP has no notes, audio or Slicex channels", "O FLP não tem notas, áudios nem canais Slicex"], ["WAV comprimido (tipo {}) que el navegador no puede leer", "Compressed WAV (type {}) the browser cannot read", "WAV comprimido (tipo {}) que o navegador não lê"], ["No es un archivo WAV válido.", "Not a valid WAV file.", "Não é um arquivo WAV válido."], ["El WAV no tiene los bloques fmt y data.", "The WAV lacks the fmt and data chunks.", "O WAV não tem os blocos fmt e data."], ["Formato de audio no soportado ({} bits, tipo {}). Usá un WAV PCM o float.", "Unsupported audio format ({} bits, type {}). Use a PCM or float WAV.", "Formato de áudio não suportado ({} bits, tipo {}). Use um WAV PCM ou float."], ["El WAV no tiene canales.", "The WAV has no channels.", "O WAV não tem canais."], ["El WAV no tiene audio.", "The WAV has no audio.", "O WAV não tem áudio."], ["Este proyecto ya es de FL {}: no hace falta bajarlo.", "This project is already FL {}: no need to downgrade.", "Este projeto já é do FL {}: não precisa rebaixar."], ["Guardado con FL {}. Convertido a FL 20.9.", "Saved with FL {}. Converted to FL 20.9.", "Salvo com FL {}. Convertido para FL 20.9."], ["Descargar {}", "Download {}", "Baixar {}"], ["No parece un archivo .flp", "This does not look like an .flp file", "Não parece um arquivo .flp"], ["El .flp está cortado o dañado", "The .flp is truncated or damaged", "O .flp está cortado ou corrompido"], ["No pude leer la versión del proyecto", "Could not read the project version", "Não consegui ler a versão do projeto"], ["Se quitaron controles o automatizaciones de pistas del mixer 126 en adelante (FL 20 no las tiene).", "Controls or automation for mixer tracks 126 and up were removed (FL 20 lacks them).", "Controles ou automações das faixas do mixer 126 em diante foram removidos (o FL 20 não as tem)."], ["No reconozco el formato de la playlist de esta versión ({})", "Unknown playlist format for this version ({})", "Formato de playlist desconhecido nesta versão ({})"], ["Los fades y la ganancia propios de cada clip no existen en FL 20: se pierden.", "Per-clip fades and gain do not exist in FL 20: they are lost.", "Fades e ganho por clipe não existem no FL 20: são perdidos."], ["Había clips superpuestos: se recortaron como los reproduce tu FL nuevo.", "There were overlapping clips: trimmed the way your newer FL plays them.", "Havia clipes sobrepostos: foram cortados como o seu FL novo os reproduz."], ["Un MIDI Out no se pudo convertir.", "A MIDI Out could not be converted.", "Um MIDI Out não pôde ser convertido."], ["Algún VST usa un formato que no sé convertir: puede no cargar.", "A VST uses a format that cannot be converted: it may not load.", "Um VST usa um formato que não dá para converter: pode não carregar."], ["Los ajustes de \"{}\" se copian tal cual: revisá que suene igual.", "Settings of \"{}\" are copied as they are: check it sounds the same.", "Os ajustes de \"{}\" são copiados como estão: confira se soa igual."], ["Plugins que no existen en FL 20.9 y no van a cargar: {}.", "Plugins that do not exist in FL 20.9 and will not load: {}.", "Plugins que não existem no FL 20.9 e não vão carregar: {}."]];
+const esc=s=>s.replace(/[.*+?^$()|[\]\\{}]/g,"\\$&");
+const list=ROWS.map(r=>({r,len:r[0].replaceAll("{}","").length,re:new RegExp("^"+r[0].split("{}").map(esc).join("([\\s\\S]*?)")+"$")})).sort((a,b)=>b.len-a.len);
+let lang="es";
+function tr(text){
+  if(lang==="es")return text;
+  const [,pre,core,post]=text.match(/^(\s*(?:\d+\. |⚠ |🎹 |🔊 |Error: )?)([\s\S]*?)(\s*(?: ✓)?\s*)$/);
+  for(const {r,re} of list){const m=core.match(re);if(!m)continue;let i=1;return pre+r[lang==="en"?1:2].replace(/\{\}/g,()=>tr(m[i++]))+post}
+  return text;
+}
+const seen=new WeakMap(); // nodo -> {es, shown}
+function paint(obj,key){
+  const now=obj[key];if(!now)return;let all=seen.get(obj);if(!all)seen.set(obj,all={});
+  let s=all[key];if(!s||s.shown!==now)s=all[key]={es:now};
+  s.shown=tr(s.es);if(s.shown!==now)obj[key]=s.shown;
+}
+function walk(n){
+  if(n.nodeType===3){if(n.parentElement&&!n.parentElement.closest("script,style,#lang"))paint(n,"nodeValue");return}
+  if(n.nodeType!==1||n.matches("script,style,#lang"))return;
+  if(n.ariaLabel)paint(n,"ariaLabel");
+  n.childNodes.forEach(walk);
+}
+const sel=document.getElementById("lang");
+function setLang(l){lang=l;sel.value=l;document.documentElement.lang=l;walk(document.body)}
+new MutationObserver(ms=>{for(const m of ms){if(m.type==="characterData")walk(m.target);else m.addedNodes.forEach(walk)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+let saved=null;try{saved=localStorage.getItem("flp-lang")}catch(e){}
+const nav=(navigator.language||"es").slice(0,2);
+setLang(["es","en","pt"].includes(saved)?saved:["es","pt"].includes(nav)?nav:"en");
+sel.onchange=()=>{setLang(sel.value);try{localStorage.setItem("flp-lang",sel.value)}catch(e){}};
+})();
+</script></body></html>
