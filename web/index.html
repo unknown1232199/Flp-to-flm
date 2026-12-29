@@ -465,10 +465,16 @@ function parseFLP(b){
         const detail=candidates.map(x=>x.size+"B: "+(x.divisible?(x.markers+"/"+x.records+" marcadores 20480; "+x.first):"longitud no divisible")).join(" | ");
         throw Error("DIAGNÓSTICO PLAYLIST: el evento FLP 233 contiene "+n+" bytes, pero no coincide con los registros conocidos (88/80/60/32 bytes). "+detail+". Primeros bytes: "+hex+". Esto suele indicar una variante de playlist de otra versión de FL Studio o un evento con estructura distinta; no se modificó el archivo.");
       }
-      for(let p=i;p<i+n;p+=size){const id=d.getUint16(p+6,true);
-        items.push({ch:id>20480?null:id,pos:d.getUint32(p,true)/ppq,pat:id>20480?id-20480:null,len:d.getUint32(p+8,true)/ppq,
-          muted:!!(d.getUint16(p+18,true)&0x2000),off:size===88?0:Math.max(0,d.getInt32(p+24,true))/ppq,
-          startMs:id<=20480&&size!==88&&d.getFloat32(p+24,true)>0?d.getFloat32(p+24,true):0})}}
+      for(let p=i;p<i+n;p+=size){
+        const id=d.getUint16(p+6,true),isPattern=id>=20480;
+        const offset=o=>{
+          const raw=d.getUint32(p+o,true),value=d.getFloat32(p+o,true);
+          if(raw===0xffffffff||value===-1)return 0;
+          return Math.max(0,isPattern&&(!Number.isFinite(value)||value<0.5)?raw:value)/ppq;
+        };
+        const startMs=!isPattern&&Number.isFinite(d.getFloat32(p+24,true))&&d.getFloat32(p+24,true)>0?d.getFloat32(p+24,true):0;
+        items.push({ch:isPattern?null:id,pos:d.getUint32(p,true)/ppq,pat:isPattern?id-20480:null,len:d.getUint32(p+8,true)/ppq,
+          muted:!!(d.getUint16(p+18,true)&0x2000),off:offset(24),startMs})}}
     if(e===224){const l=pats.get(pat)||[];
       for(let p=i;p+24<=i+n;p+=24)l.push({slide:!!(d.getUint16(p+4,true)&8),pos:d.getUint32(p,true)/ppq,ch:d.getUint16(p+6,true),len:d.getUint32(p+8,true)/ppq,key:d.getUint16(p+12,true),vel:b[p+21]});
       pats.set(pat,l)}
@@ -611,17 +617,41 @@ function analyze(bytes){
   const flp=parseFLP(bytes),{pats,names,items,plugins,data,levels,samples}=flp;
   const warn=[],all=[];
   const list=[...pats].filter(p=>p[1].length).sort((a,b)=>a[0]-b[0]);
-  const clips=items.filter(c=>c.pat&&!c.muted);
-  if(clips.length){
-    for(const c of clips)for(const n of pats.get(c.pat)||[]){
-      const at=n.pos-c.off;if(at<0||at>=c.len)continue;
-      all.push({...n,pos:c.pos+at,len:Math.min(n.len||c.len-at,c.len-at)})}
+  const patternClips=items.filter(c=>c.pat!==null);
+  const clips=patternClips.filter(c=>!c.muted);
+  const appendPatternMode=()=>{
+    let cursor=0;
+    const bar=ppq*4;
+    for(const[,notes]of list){
+      let end=0;
+      for(const n of notes){
+        all.push({...n,pos:n.pos+cursor});
+        end=Math.max(end,n.pos+(n.len||1));
+      }
+      cursor+=Math.max(bar,Math.ceil(end/bar)*bar);
+    }
+  };
+  if(patternClips.length){
+    const missing=new Set();
+    for(const c of clips){
+      const notes=pats.get(c.pat);
+      if(!notes){missing.add(c.pat);continue}
+      for(const n of notes){
+        const at=n.pos-c.off;if(at<0||at>=c.len)continue;
+        all.push({...n,pos:c.pos+at,len:Math.min(n.len||c.len-at,c.len-at)});
+      }
+    }
+    if(missing.size)warn.push("No se encontraron los patrones de playlist: "+[...missing].join(", ")+".");
+    if(clips.length&&!all.length&&list.length){
+      appendPatternMode();
+      warn.push("No pude enlazar los clips con sus patrones; se recuperaron los patrones en secuencia para no perder sus notas.");
+    }
   }else if(list.length){
-    all.push(...list[0][1].map(n=>({...n})));
-    if(list.length>1)warn.push(`La playlist está vacía y hay ${list.length} patrones: solo se convirtió el primero.`);
+    appendPatternMode();
+    if(list.length>1)warn.push("La playlist no tiene clips de patrones: se recuperaron los "+list.length+" patrones en secuencia.");
   }
   const audioBy=new Map();let skipped=0;
-  for(const c of items.filter(c=>!c.pat&&!c.muted).sort((a,b)=>a.pos-b.pos)){
+  for(const c of items.filter(c=>c.pat===null&&!c.muted).sort((a,b)=>a.pos-b.pos)){
     if(!samples.get(c.ch)){skipped++;continue}
     if(!audioBy.has(c.ch))audioBy.set(c.ch,[]);audioBy.get(c.ch).push({pos:c.pos,len:c.len,startMs:c.startMs})}
   if(skipped)warn.push("Los clips de automatización no se pasan.");
@@ -828,7 +858,7 @@ async function convert(a,name,choices,opt){
 async function loadProjectSource(file){
   if(!/\.(zip|rar)$/i.test(file.name)){
     const bytes=new Uint8Array(await file.arrayBuffer());
-    return{file,bytes,a:analyze(bytes),archiveAudio:new Map(),archiveName:null};
+    return{file,bytes,a:analyze(bytes),archiveAudio:new Map(),archiveName:null,projectName:(file.name||"proyecto.flp").replace(/\.flp$/i,"")};
   }
   const {Archive}=await import("./libarchive/libarchive.js");
   const archive=await Archive.open(file);
@@ -862,7 +892,11 @@ async function loadProjectSource(file){
     }
     const archiveAudio=new Map();
     for(const [base,candidate] of candidates)archiveAudio.set(base,await candidate.item.entry.extract());
-    return{file:{name:project.name},bytes,a,archiveAudio,archiveName:file.name};
+    const projectPath=(projects[0].path||projects[0].entry.name||"").replace(/\\/g,"/");
+    const projectFileName=projectPath.split("/").filter(Boolean).pop()||"";
+    const archiveBase=(file.name||"proyecto.rar").replace(/\.(zip|rar)$/i,"");
+    const projectName=(projectFileName.replace(/\.flp$/i,"")||archiveBase||"proyecto");
+    return{file:{name:projectFileName||projectName+".flp"},bytes,a,archiveAudio,archiveName:file.name,projectName};
   }finally{await archive.close()}
 }
 if(typeof document!=="undefined"){
@@ -896,7 +930,7 @@ if(typeof document!=="undefined"){
           $("list").lastChild.append(b)}}
       for(const t of a.audio)$("list").append(el("div",{className:"track"},el("strong",{textContent:"🔊 "+t.name}),el("small",{textContent:t.clips.length+" clips de audio"})));
       const need=[...new Set([...a.audio.filter(t=>!t.sample.builtin).map(t=>t.path.replace(/\\/g,"/").split("/").pop()),...a.channels.filter(t=>t.samplePath).map(t=>t.samplePath.replace(/\\/g,"/").split("/").pop())])];
-      state={a,rows,need,name:f.name.replace(/\.flp$/i,""),archiveAudio};
+      state={a,rows,need,name:source.projectName||(f.name||original.name||"proyecto").replace(/\.(flp|zip|rar)$/i,"")||"proyecto",archiveAudio};
       $("af").value="";$("audiobox").hidden=!need.length||need.every(n=>archiveAudio.has(n.toLowerCase()));showAudio();
       $("flpbox").classList.add("done");$("flpname").textContent=original.name+" ✓";$("flphint").textContent=source.archiveName?f.name+" extraído; samples del paquete detectados":"Tocá para cambiar de proyecto";
       for(const id of["step2","opts","bar"])$(id).hidden=false;log("");
