@@ -42,7 +42,7 @@ ul{list-style:none;padding:0;margin:0}li{padding:8px 0;border-top:1px solid var(
 <label>Audios de la playlist<select id="clips"><option value="1">Incluirlos</option><option value="0">No incluirlos (para probar si traban la carga)</option></select></label><label>Slides<select id="slides"><option value="1">Incluirlos</option><option value="0">Quitarlos</option></select></label><p>Octava: dejala así si las notas suenan bien.</p></details>
 <section id="results" hidden><h2><b>3</b>Descargá</h2><div id="out"></div><div class="where" id="where"></div><ul id="summary"></ul></section>
 <details><summary>¿Qué se convierte?</summary><p>Tempo, notas y slides, playlist, una pista por canal, volumen y paneo del Channel Rack, Slicex a .dwp (o su audio en .wav) y clips de audio con sus cortes.</p>
-<p>No se pasan automatizaciones, efectos, el mixer, otros plugins ni archivos .rx2.</p></details>
+<p>No se pasan automatizaciones, efectos ni el mixer. Los plugins que no se puedan reproducir fielmente se omiten en vez de sustituirse por presets genéricos. Las pistas instrumentales no se asignan a roles Player, Opponent ni Extra.</p></details>
 <details id="dg"><summary>FLP Downgrader (abrir en un FL más viejo)</summary>
 <p>Pasa un proyecto de FL 21, 24, 25 o 26 al formato de FL 20.9. Es aparte del convertidor a Mobile. Guardá siempre tu original.</p>
 <label class="file"><strong id="dgname">Tocá para elegir un .flp</strong><small>El archivo no sale de tu teléfono</small><input type="file" id="dgf" accept=".flp"></label><div id="dgout"></div></details>
@@ -636,11 +636,11 @@ function analyze(bytes){
     if(w){wavs.set(ch,w);if(!by.has(ch))by.set(ch,[])}
     else warn.push(`${names.get(ch)||"Slicex"}: no encontré el audio dentro del FLP.`)}
   if(!by.size&&!audio.length)throw Error("El FLP no tiene notas, audios ni canales Slicex");
-  for(const ch of by.keys())if(samples.get(ch)&&!wavs.has(ch))warn.push(`${names.get(ch)}: es un sample tocado con notas; todavía va como instrumento.`);
   const channels=[...by].sort((a,b)=>a[0]-b[0]).map(([ch,notes])=>{
-    const name=names.get(ch)||"Canal "+(ch+1),txt=name+" "+(plugins.get(ch)||"");
-    const suggest=wavs.has(ch)?"slicex":/bass|bajo|808/i.test(txt)?"bass":/e-?key|electric|rhodes/i.test(txt)?"electric":"piano";
-    return{ch,name,notes,wav:wavs.get(ch),suggest,level:levels.get(ch)||{pan:6400,vol:10000}}});
+    const name=names.get(ch)||"Canal "+(ch+1);
+    const samplePath=samples.get(ch)||null;
+    const suggest=wavs.has(ch)?"slicex":samplePath&&!/\.rx2$/i.test(samplePath)?"sample":"skip";
+    return{ch,name,notes,wav:wavs.get(ch),samplePath,plugin:plugins.get(ch)||"",suggest,level:levels.get(ch)||{pan:6400,vol:10000}}});
   return{tempo:flp.tempo,channels,audio,warn};
 }
 async function makeDwp(wav,name,onProgress,rateDiv){
@@ -648,6 +648,15 @@ async function makeDwp(wav,name,onProgress,rateDiv){
   const out=await W2D.buildDwp(info,name,DWPTPL,onProgress,{yield:true,trim:true,loop:false,rateDiv:rateDiv||1,loopBits:16});
   const m=info.markers,total=!m.length?1:m.length+(info.includeIntro&&m[0]>0?1:0);
   return{file:out.name+".dwp",parts:out.parts,regions:out.regions.length,base:out.regions[0].note,total};
+}
+async function makeOriginalDwp(source,name,onProgress,rateDiv){
+  const bytes=new Uint8Array(await source.arrayBuffer());
+  try{return await makeDwp(bytes,name,onProgress,rateDiv)}catch(originalError){
+    const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
+    const audio=await decodeAudio(buffer);
+    const chans=Array.from({length:Math.min(2,audio.numberOfChannels)},(_,i)=>audio.getChannelData(i).slice());
+    return await makeDwp(wavFile(chans,audio.sampleRate),name,onProgress,rateDiv);
+  }
 }
 function wavFile(chans,rate){
   const n=chans[0].length,ch=chans.length,out=new Uint8Array(44+n*ch*2),v=new DataView(out.buffer);
@@ -740,7 +749,19 @@ async function convert(a,name,choices,opt){
   for(const[k,c]of a.channels.entries()){
     const choice=choices[k]||{type:c.suggest},inst={release:opt.release??0.18};
     let shift=opt.shift,notes=c.notes,limit=128;
-    if(choice.type==="slicex"){
+    if(choice.type==="skip"){
+      a.warn.push(`${c.name}: el instrumento original (${c.plugin||"plugin no identificado"}) no se puede reproducir fielmente en FL Studio Mobile; se omitió en vez de reemplazarlo por un preset genérico.`);
+      continue;
+    }
+    if(choice.type==="sample"){
+      const base=c.samplePath.replace(/\\/g,"/").split("/").pop();
+      const source=opt.loadFile?await opt.loadFile(base):null;
+      if(!source){a.warn.push(`${c.name}: no se encontró el sample original ${base}; la pista se omitió sin sustituir su sonido.`);continue;}
+      const d=await makeOriginalDwp(source,c.name,opt.progress,opt.rateDiv);
+      if(files.some(f=>f.file===d.file))d.file=d.file.replace(".dwp"," "+(k+1)+".dwp");
+      files.push(d);inst.dwp=d.file;
+      info.push(`${c.name} → sample original convertido a ${d.file} (${c.notes.length} notas)`);
+    }else if(choice.type==="slicex"){
       const d=await makeDwp(c.wav,c.name,opt.progress,opt.rateDiv);
       if(files.some(f=>f.file===d.file))d.file=d.file.replace(".dwp"," "+(k+1)+".dwp");
       files.push(d);inst.dwp=d.file;
@@ -780,7 +801,10 @@ async function convert(a,name,choices,opt){
   if(cut.files.length)info.push(cut.files.length+" trozos cortados: descomprimí el ZIP dentro de FLM User Files.");
   if(cut.missing.length)info.push("NO SE PUDIERON CORTAR (faltan o no se pueden leer) (sus clips arrancan desde el principio): "+cut.missing.join(", "));
   if(packaged.size)info.push(packaged.size+" archivos de audio originales y/o cortados incluidos en el ZIP.");
-  return{zip:packaged.size?zip([...packaged.values()]):null,flm:buildFLM(name,a.tempo||140,tracks,cut.tracks),dwps:files,info:[...info,...a.warn].join("\n")};
+  const flm=buildFLM(name,a.tempo||140,tracks,cut.tracks);
+  const packageFiles=[{name:name+".flm",data:flm},...files.map(d=>({name:"My SoundFonts/"+d.file,data:join(...d.parts)})),...packaged.values()];
+  info.push("El ZIP incluye el proyecto FLM y todos los .dwp y audios requeridos que se pudieron recuperar.");
+  return{zip:zip(packageFiles),flm,dwps:files,info:[...info,...a.warn].join("\n")};
 }
 async function loadProjectSource(file){
   if(!/\.(zip|rar)$/i.test(file.name)){
@@ -800,9 +824,8 @@ async function loadProjectSource(file){
     const project=await projects[0].entry.extract();
     const bytes=new Uint8Array(await project.arrayBuffer());
     const a=analyze(bytes);
-    const needed=new Set(a.audio.filter(t=>!t.sample.builtin)
-      .map(t=>t.path.replace(/\\/g,"/").split("/").pop().toLowerCase())
-      .filter(name=>/\.(wav|mp3|ogg|flac)$/i.test(name)));
+    const requiredPaths=[...a.audio.filter(t=>!t.sample.builtin).map(t=>t.path),...a.channels.filter(t=>t.samplePath).map(t=>t.samplePath)];
+    const needed=new Set(requiredPaths.map(path=>path.replace(/\\/g,"/").split("/").pop().toLowerCase()).filter(name=>/\.(wav|mp3|ogg|flac)$/i.test(name)));
     const archiveAudio=new Map();
     for(const item of entries){
       const base=item.path.replace(/\\/g,"/").split("/").pop().toLowerCase();
@@ -829,19 +852,20 @@ if(typeof document!=="undefined"){
     try{const source=await loadProjectSource(original),f=source.file,a=source.a,archiveAudio=source.archiveAudio,rows=[];
       for(const c of a.channels){
         const sel=el("select",{ariaLabel:"Instrumento de "+c.name}),own=el("input",{type:"file",accept:".dwp"});
-        const opts=[["piano","Grand Piano"],["electric","Piano eléctrico"],["bass","Bass Attack"],["own","Un .dwp mío"]];
+        const opts=[["skip","No convertir (no reemplazar el sonido original)"],["piano","Grand Piano (reemplazo manual)"],["electric","Piano eléctrico (reemplazo manual)"],["bass","Bass Attack (reemplazo manual)"],["own","Un .dwp mío"]];
+        if(c.samplePath)opts.unshift(["sample","Usar sample original (.dwp)"]);
         if(c.wav)opts.unshift(["slicex","Crear .dwp desde Slicex"]);
         for(const[v,t]of opts)sel.add(new Option(t,v));sel.value=c.suggest;
         const title=el("strong",{textContent:"Elegir archivo .dwp"}),box=el("label",{className:"file",hidden:true},title,own);
         own.onchange=()=>{clearResults();box.classList.toggle("done",!!own.files[0]);title.textContent=own.files[0]?own.files[0].name:"Elegir archivo .dwp"};
         sel.onchange=()=>{clearResults();box.hidden=sel.value!=="own"};
-        $("list").append(el("div",{className:"track"},el("strong",{textContent:"🎹 "+c.name}),el("small",{textContent:c.notes.length+" notas"}),sel,box));rows.push({sel,own});
+        $("list").append(el("div",{className:"track"},el("strong",{textContent:"🎹 "+c.name}),el("small",{textContent:c.notes.length+" notas"+(c.plugin?" · "+c.plugin:"")}),sel,box));rows.push({sel,own});
         if(c.wav){const file=(c.name.replace(/[^\p{L}\p{N} _.-]/gu,"").trim().slice(0,60)||"slicex")+".wav";
           const b=el("button",{type:"button",className:"extra",textContent:`Extraer audio del Slicex (${(c.wav.length/1048576).toFixed(1)} MB)`});
           b.onclick=()=>{const a=el("a",{href:URL.createObjectURL(new Blob([c.wav],{type:"audio/wav"})),download:file});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
           $("list").lastChild.append(b)}}
       for(const t of a.audio)$("list").append(el("div",{className:"track"},el("strong",{textContent:"🔊 "+t.name}),el("small",{textContent:t.clips.length+" clips de audio"})));
-      const need=[...new Set(a.audio.filter(t=>!t.sample.builtin&&!/\.rx2$/i.test(t.path)).map(t=>t.path.replace(/\\/g,"/").split("/").pop()))];
+      const need=[...new Set([...a.audio.filter(t=>!t.sample.builtin&&!/\.rx2$/i.test(t.path)).map(t=>t.path.replace(/\\/g,"/").split("/").pop()),...a.channels.filter(t=>t.samplePath&&!/\.rx2$/i.test(t.samplePath)).map(t=>t.samplePath.replace(/\\/g,"/").split("/").pop())])];
       state={a,rows,need,name:f.name.replace(/\.flp$/i,""),archiveAudio};
       $("af").value="";$("audiobox").hidden=!need.length||need.every(n=>archiveAudio.has(n.toLowerCase()));showAudio();
       $("flpbox").classList.add("done");$("flpname").textContent=original.name+" ✓";$("flphint").textContent=source.archiveName?f.name+" extraído; samples del paquete detectados":"Tocá para cambiar de proyecto";
@@ -854,11 +878,8 @@ if(typeof document!=="undefined"){
         load:async file=>{const f=[...$("af").files].find(f=>f.name.toLowerCase()===file.toLowerCase())||(state.archiveAudio&&state.archiveAudio.get(file.toLowerCase()));return f?decodeAudio(await f.arrayBuffer()):null},
         loadFile:async file=>[...$("af").files].find(f=>f.name.toLowerCase()===file.toLowerCase())||(state.archiveAudio&&state.archiveAudio.get(file.toLowerCase()))||null,
         progress:p=>{$("prog").hidden=false;$("prog").value=p;$("go").textContent=`Creando .dwp… ${Math.round(p*100)}%`}});
-      link([r.flm],state.name+".flm","Proyecto:");for(const d of r.dwps)link(d.parts,d.file,"Instrumento:");if(r.zip)link([r.zip],state.name+" audios.zip","Audios:");
-      const steps=["Guardá el .flm en FLM User Files y abrilo desde Mobile."];
-      if(r.dwps.length||choices.some(c=>c.type==="own"))steps.unshift("Copiá los .dwp a FLM User Files/My SoundFonts.");
-      if(r.zip)steps.unshift("Descomprimí el ZIP dentro de FLM User Files.");
-      if(state.a.audio.some(t=>!t.sample.builtin))steps.unshift("Copiá tus audios a las carpetas que aparecen abajo.");
+      link([r.flm],state.name+".flm","Proyecto:");for(const d of r.dwps)link(d.parts,d.file,"Instrumento:");if(r.zip)link([r.zip],state.name+".zip","Paquete para FL Studio Mobile:");
+      const steps=["Importá el ZIP directamente en FL Studio Mobile: contiene el .flm, los .dwp y los audios recuperados.","También podés guardar el .flm por separado si lo necesitás."];
       $("where").textContent="";steps.forEach((s,i)=>$("where").append(el("div",{textContent:`${i+1}. ${s}`})));
       for(const line of r.info.split("\n"))$("summary").append(el("li",{textContent:line,className:/FALTA|NO SE|solo se|no se pasan|No encontré|todavía/.test(line)?"warn":""}));
       $("results").hidden=false;$("results").scrollIntoView({behavior:"smooth"});
