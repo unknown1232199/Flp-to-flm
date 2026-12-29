@@ -34,7 +34,7 @@ ul{list-style:none;padding:0;margin:0}li{padding:8px 0;border-top:1px solid var(
 <div id="log" role="status"></div>
 <section id="step2" hidden><h2><b>2</b>Revisá las pistas</h2><div id="list"></div>
 <div id="audiobox" hidden><p>Elegí los samples externos que faltan para incluirlos en el ZIP:</p>
-<label class="file" id="afbox"><strong id="afname">Elegir audios</strong><small id="afhint"></small><input type="file" id="af" multiple accept="audio/*,.wav,.mp3,.ogg,.flac"></label></div></section>
+<label class="file" id="afbox"><strong id="afname">Elegir audios</strong><small id="afhint"></small><input type="file" id="af" multiple accept="audio/*,.wav,.mp3,.ogg,.flac,.rx2"></label></div></section>
 <details id="opts" hidden><summary>Ajustes de sonido</summary>
 <label>Release de los .dwp<select id="rel"><option value="0.18" selected>Corto (recomendado)</option><option value="0.05">Muy corto</option><option value="-1">Largo, como el piano</option></select></label>
 <label>Octava de los instrumentos<select id="oct"><option value="12" selected>Subir una</option><option value="0">Sin cambios</option><option value="-12">Bajar una</option></select></label><label>Octava de Slicex<select id="soct"><option value="12">Subir una</option><option value="0" selected>Sin cambios</option><option value="-12">Bajar una</option></select></label>
@@ -623,7 +623,7 @@ function analyze(bytes){
     if(!samples.get(c.ch)){skipped++;continue}
     if(!audioBy.has(c.ch))audioBy.set(c.ch,[]);audioBy.get(c.ch).push({pos:c.pos,len:c.len,startMs:c.startMs})}
   if(skipped)warn.push("Los clips de automatización no se pasan.");
-  const audio=[...audioBy].sort((a,b)=>a[0]-b[0]).map(([ch,clips])=>({clips,name:names.get(ch)||"Audio "+ch,sample:samplePath(samples.get(ch)),path:samples.get(ch),level:levels.get(ch)||{pan:6400,vol:10000}}))
+  const audio=[...audioBy].sort((a,b)=>a[0]-b[0]).map(([ch,clips])=>{const sample=samplePath(samples.get(ch));if(sample&&/\.rx2$/i.test(samples.get(ch)))sample.rel=sample.rel.replace(/\.rx2$/i,".wav");return{clips,name:names.get(ch)||"Audio "+ch,sample,path:samples.get(ch),level:levels.get(ch)||{pan:6400,vol:10000}}})
     .flatMap(t=>{ // dos clips que se pisan no van en la misma pista
       const lanes=[];
       for(const c of t.clips){let l=lanes.find(l=>l.end<=c.pos+.001);if(!l)lanes.push(l={clips:[]});l.clips.push(c);l.end=c.pos+c.len}
@@ -639,7 +639,7 @@ function analyze(bytes){
   const channels=[...by].sort((a,b)=>a[0]-b[0]).map(([ch,notes])=>{
     const name=names.get(ch)||"Canal "+(ch+1);
     const samplePath=samples.get(ch)||null;
-    const suggest=wavs.has(ch)?"slicex":samplePath&&!/\.rx2$/i.test(samplePath)?"sample":"skip";
+    const suggest=wavs.has(ch)?"slicex":samplePath?"sample":"skip";
     return{ch,name,notes,wav:wavs.get(ch),samplePath,plugin:plugins.get(ch)||"",suggest,level:levels.get(ch)||{pan:6400,vol:10000}}});
   return{tempo:flp.tempo,channels,audio,warn};
 }
@@ -649,8 +649,9 @@ async function makeDwp(wav,name,onProgress,rateDiv){
   const m=info.markers,total=!m.length?1:m.length+(info.includeIntro&&m[0]>0?1:0);
   return{file:out.name+".dwp",parts:out.parts,regions:out.regions.length,base:out.regions[0].note,total};
 }
-async function makeOriginalDwp(source,name,onProgress,rateDiv){
-  const bytes=new Uint8Array(await source.arrayBuffer());
+async function makeOriginalDwp(source,name,onProgress,rateDiv,sourceName=""){
+  const raw=new Uint8Array(await source.arrayBuffer());
+  const bytes=/\.rx2$/i.test(sourceName||source.name||"")?await decodeRx2(raw):raw;
   try{return await makeDwp(bytes,name,onProgress,rateDiv)}catch(originalError){
     const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength);
     const audio=await decodeAudio(buffer);
@@ -707,6 +708,20 @@ async function sliceAudio(audio,tempo,load){
   return{tracks,files:[...slices].map(([name,data])=>({name,data})),missing:[...missing]};
 }
 // lee WAV (PCM, float o con Ogg/MP3 adentro) y, si no, lo que entienda el navegador
+let rx2ModulePromise=null;
+async function decodeRx2(bytes){
+  if(!rx2ModulePromise)rx2ModulePromise=import("./rx2-decoder.js").then(async m=>await m.default());
+  const wasm=await rx2ModulePromise,input=wasm._malloc(bytes.length),outSize=wasm._malloc(4);
+  let out=0;
+  try{
+    wasm.HEAPU8.set(bytes,input);wasm.HEAPU32[outSize>>>2]=0;
+    out=wasm._rx2_to_wav(input,bytes.length,outSize);
+    if(!out)throw Error("El RX2 está dañado o no es compatible.");
+    const size=wasm.HEAPU32[outSize>>>2];
+    if(!size)throw Error("El decodificador RX2 no produjo audio.");
+    return wasm.HEAPU8.slice(out,out+size);
+  }finally{if(out)wasm._free(out);wasm._free(input);wasm._free(outSize)}
+}
 async function decodeAudio(buf){
   const u=new Uint8Array(buf),v=new DataView(buf),tag=o=>String.fromCharCode(...u.subarray(o,o+4));
   const browser=b=>new OfflineAudioContext(2,1,44100).decodeAudioData(b);
@@ -722,7 +737,10 @@ async function decodeAudio(buf){
     try{if(data)return await browser(buf.slice(data[0],data[0]+data[1]))}catch(e){}
     try{return await browser(buf.slice(0))}catch(e){throw Error("WAV comprimido (tipo "+fmt+") que el navegador no puede leer")}
   }
-  return browser(buf.slice(0));
+  try{return await browser(buf.slice(0))}catch(error){
+    try{const wav=await decodeRx2(u);return await browser(wav.buffer.slice(wav.byteOffset,wav.byteOffset+wav.byteLength))}
+    catch(rxError){throw error}
+  }
 }
 // Mobile no abre el proyecto con slides como los permite FL: se dejan solo como los escribe él mismo
 function mobileNotes(list,slides){
@@ -757,7 +775,7 @@ async function convert(a,name,choices,opt){
       const base=c.samplePath.replace(/\\/g,"/").split("/").pop();
       const source=opt.loadFile?await opt.loadFile(base):null;
       if(!source){a.warn.push(`${c.name}: no se encontró el sample original ${base}; la pista se omitió sin sustituir su sonido.`);continue;}
-      const d=await makeOriginalDwp(source,c.name,opt.progress,opt.rateDiv);
+      const d=await makeOriginalDwp(source,c.name,opt.progress,opt.rateDiv,base);
       if(files.some(f=>f.file===d.file))d.file=d.file.replace(".dwp"," "+(k+1)+".dwp");
       files.push(d);inst.dwp=d.file;
       info.push(`${c.name} → sample original convertido a ${d.file} (${c.notes.length} notas)`);
@@ -789,12 +807,11 @@ async function convert(a,name,choices,opt){
     for(const t of a.audio){
       if(t.sample.builtin)continue;
       const base=t.path.replace(/\\/g,"/").split("/").pop();
-      if(/\.rx2$/i.test(base)){a.warn.push(base+": el formato RX2 no es compatible con FL Studio Mobile y se omitió.");continue}
       sources.set(t.sample.rel.toLowerCase(),{rel:t.sample.rel,base});
     }
     for(const {rel,base} of sources.values()){
       const source=await opt.loadFile(base);
-      if(source)packaged.set(rel.toLowerCase(),{name:rel,data:new Uint8Array(await source.arrayBuffer())});
+      if(source)packaged.set(rel.toLowerCase(),{name:rel,data:/\.rx2$/i.test(base)?await decodeRx2(new Uint8Array(await source.arrayBuffer())):new Uint8Array(await source.arrayBuffer())});
       else a.warn.push("No se encontró "+base+"; el proyecto conservará su referencia, pero tendrás que copiar ese sample manualmente.");
     }
   }
@@ -825,7 +842,7 @@ async function loadProjectSource(file){
     const bytes=new Uint8Array(await project.arrayBuffer());
     const a=analyze(bytes);
     const requiredPaths=[...a.audio.filter(t=>!t.sample.builtin).map(t=>t.path),...a.channels.filter(t=>t.samplePath).map(t=>t.samplePath)];
-    const needed=new Set(requiredPaths.map(path=>path.replace(/\\/g,"/").split("/").pop().toLowerCase()).filter(name=>/\.(wav|mp3|ogg|flac)$/i.test(name)));
+    const needed=new Set(requiredPaths.map(path=>path.replace(/\\/g,"/").split("/").pop().toLowerCase()).filter(name=>/\.(wav|mp3|ogg|flac|rx2)$/i.test(name)));
     const archiveAudio=new Map();
     for(const item of entries){
       const base=item.path.replace(/\\/g,"/").split("/").pop().toLowerCase();
@@ -865,7 +882,7 @@ if(typeof document!=="undefined"){
           b.onclick=()=>{const a=el("a",{href:URL.createObjectURL(new Blob([c.wav],{type:"audio/wav"})),download:file});document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)};
           $("list").lastChild.append(b)}}
       for(const t of a.audio)$("list").append(el("div",{className:"track"},el("strong",{textContent:"🔊 "+t.name}),el("small",{textContent:t.clips.length+" clips de audio"})));
-      const need=[...new Set([...a.audio.filter(t=>!t.sample.builtin&&!/\.rx2$/i.test(t.path)).map(t=>t.path.replace(/\\/g,"/").split("/").pop()),...a.channels.filter(t=>t.samplePath&&!/\.rx2$/i.test(t.samplePath)).map(t=>t.samplePath.replace(/\\/g,"/").split("/").pop())])];
+      const need=[...new Set([...a.audio.filter(t=>!t.sample.builtin).map(t=>t.path.replace(/\\/g,"/").split("/").pop()),...a.channels.filter(t=>t.samplePath).map(t=>t.samplePath.replace(/\\/g,"/").split("/").pop())])];
       state={a,rows,need,name:f.name.replace(/\.flp$/i,""),archiveAudio};
       $("af").value="";$("audiobox").hidden=!need.length||need.every(n=>archiveAudio.has(n.toLowerCase()));showAudio();
       $("flpbox").classList.add("done");$("flpname").textContent=original.name+" ✓";$("flphint").textContent=source.archiveName?f.name+" extraído; samples del paquete detectados":"Tocá para cambiar de proyecto";
