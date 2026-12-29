@@ -1076,27 +1076,8 @@ setLang(["es","en","pt"].includes(saved)?saved:["es","pt"].includes(nav)?nav:"en
 sel.onchange=()=>{setLang(sel.value);try{localStorage.setItem("flp-lang",sel.value)}catch(e){}};
 })();
 </script>
-<script type="module">
-try {
-  const wasm = await import("./pkg/flp_to_flm.js");
-  await wasm.default();
-  globalThis.__flpRustParse = (bytes) => {
-    const parsed = JSON.parse(wasm.parse_flp_json(bytes));
-    if (parsed.error) throw new Error(parsed.error);
-    return {
-      tempo: parsed.tempo,
-      pats: new Map(parsed.pats),
-      names: new Map(parsed.names),
-      items: parsed.items,
-      plugins: new Map(parsed.plugins),
-      data: new Map(parsed.data.map(([id, value]) => [id, Uint8Array.from(value)])),
-      levels: new Map(parsed.levels),
-      samples: new Map(parsed.samples)
-    };
-  };
-  document.documentElement.dataset.rustEngine = "ready";
-  console.info("FLP parser Rust/WASM listo");
-} catch (error) {
-  console.warn("Parser Rust/WASM no disponible; se usa el parser HTML de respaldo.", error);
-}
+<script>
+/* Rust/WASM FLP parsing is intentionally disabled in the browser converter
+   until binary plugin data can be transferred without large JSON copies.
+   The original HTML parser remains the compatibility fallback. */
 </script></body></html>
