@@ -41,7 +41,7 @@ jobs:
         run: |
           git clone https://github.com/kunitoki/VelociLoops.git /tmp/VelociLoops
           git -C /tmp/VelociLoops checkout f77609ec70b7bb6db362ba97030bd9703539fa01
-          em++ /tmp/VelociLoops/src/velociloops.cpp web/rx2-decoder.cpp -I/tmp/VelociLoops/include -std=c++17 -O3 -DNDEBUG -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT=web -s ALLOW_MEMORY_GROWTH=1 -s EXPORTED_FUNCTIONS='["_malloc","_free","_rx2_to_wav"]' -o web/rx2-decoder.js
+          em++ /tmp/VelociLoops/src/velociloops.cpp web/rx2-decoder.cpp -I/tmp/VelociLoops/include -std=c++17 -O3 -DNDEBUG -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT=web -s ALLOW_MEMORY_GROWTH=1 -s EXPORTED_FUNCTIONS='["_malloc","_free","_rx2_to_wav"]' -s EXPORTED_RUNTIME_METHODS='["HEAPU8","HEAPU32"]' -o web/rx2-decoder.js
 
       - name: Install wasm-pack
         run: cargo install wasm-pack --locked
