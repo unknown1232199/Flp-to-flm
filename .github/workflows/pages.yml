@@ -37,14 +37,37 @@ jobs:
         with:
           version: 4.0.10
 
+      - name: Cache VelociLoops source
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/VelociLoops
+          key: velociloops-f77609ec70b7bb6db362ba97030bd9703539fa01
+
+      - name: Get pinned VelociLoops source
+        run: |
+          if [ ! -d "$HOME/.cache/VelociLoops/.git" ]; then
+            git clone https://github.com/kunitoki/VelociLoops.git "$HOME/.cache/VelociLoops"
+          fi
+          git -C "$HOME/.cache/VelociLoops" checkout --detach f77609ec70b7bb6db362ba97030bd9703539fa01
+
       - name: Build RX2 decoder
         run: |
-          git clone https://github.com/kunitoki/VelociLoops.git /tmp/VelociLoops
-          git -C /tmp/VelociLoops checkout f77609ec70b7bb6db362ba97030bd9703539fa01
-          em++ /tmp/VelociLoops/src/velociloops.cpp web/rx2-decoder.cpp -I/tmp/VelociLoops/include -std=c++17 -O3 -DNDEBUG -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT=web -s ALLOW_MEMORY_GROWTH=1 -s EXPORTED_FUNCTIONS='["_malloc","_free","_rx2_to_wav"]' -s EXPORTED_RUNTIME_METHODS='["HEAPU8","HEAPU32"]' -o web/rx2-decoder.js
+          em++ "$HOME/.cache/VelociLoops/src/velociloops.cpp" web/rx2-decoder.cpp -I"$HOME/.cache/VelociLoops/include" -std=c++17 -O3 -DNDEBUG -s MODULARIZE=1 -s EXPORT_ES6=1 -s ENVIRONMENT=web -s ALLOW_MEMORY_GROWTH=1 -s EXPORTED_FUNCTIONS='["_malloc","_free","_rx2_to_wav"]' -s EXPORTED_RUNTIME_METHODS='["HEAPU8","HEAPU32"]' -o web/rx2-decoder.js
+
+      - name: Cache wasm-pack
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/wasm-pack
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: ${{ runner.os }}-wasm-pack-0.13.1
 
       - name: Install wasm-pack
-        run: cargo install wasm-pack --locked
+        run: |
+          if ! command -v wasm-pack >/dev/null 2>&1; then
+            cargo install wasm-pack --version 0.13.1 --locked
+          fi
 
       - name: Build WebAssembly
         run: wasm-pack build --target web --out-dir web/pkg --out-name flp_to_flm --release
