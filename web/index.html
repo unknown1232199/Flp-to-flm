@@ -433,21 +433,21 @@ const TICKS=128; // unidades de posición por beat en el FLM
 function parseFLP(b){
   const d=new DataView(b.buffer,b.byteOffset,b.byteLength);
   if(String.fromCharCode(...b.slice(0,4))!=="FLhd")throw Error("No es un FLP");
-  const ppq=d.getUint16(12,true);let i=22,pat=1,tempo=null;const pats=new Map(),names=new Map();let chan=null;const items=[],plugins=new Map(),data=new Map(),levels=new Map(),samples=new Map(),autos=new Map(),tempoSrc=new Set();let new172=true,tempoRec=false,demo=false;
+  const ppq=d.getUint16(12,true);let i=22,pat=1,tempo=null;const pats=new Map(),names=new Map();let chan=null;const items=[],plugins=new Map(),data=new Map(),levels=new Map(),samples=new Map(),autos=new Map(),tempoSrc=new Set();let new172=true,tempoRec=false,demo=false,versionText="no identificada",trialFlagByte=null,trialFlagOffset=-1;
   while(i<b.length){
     const e=b[i++];let n;
     if(e<64)n=1;else if(e<128)n=2;else if(e===172&&new172)n=3;else if(e<192)n=4;
     else{n=0;let s=0,c;do{c=b[i++];n+=(c&127)*2**s;s+=7}while(c&128)}
-    if(e===199){const v=String.fromCharCode(...b.subarray(i,i+n)).split(".").map(x=>parseInt(x)||0);new172=v[0]>25||(v[0]===25&&(v[1]>2||(v[1]===2&&v[2]>=3)))}
+    if(e===199){const raw=String.fromCharCode(...b.subarray(i,i+n)).replace(/\0/g,"");versionText=raw||"no identificada";const v=raw.split(".").map(x=>parseInt(x)||0);new172=v[0]>25||(v[0]===25&&(v[1]>2||(v[1]===2&&v[2]>=3)))}
     if(e===65)pat=d.getUint16(i,true);
     // automatización: puntos del clip (234), a qué está enlazado (227) y cambios grabados (223)
     if(e===234&&chan!==null&&n>=21&&!autos.has(chan)){const count=d.getUint32(i+17,true);
       if(21+count*24<=n)autos.set(chan,Array.from({length:count},(_,k)=>{const p=i+21+k*24;return{dx:d.getFloat64(p,true),v:d.getFloat64(p+8,true),t:d.getFloat32(p+16,true),mode:b[p+20]}}))}
     if(e===227&&n>=12&&d.getUint16(i+8,true)===5&&d.getUint16(i+10,true)===0x4000)tempoSrc.add(d.getUint16(i+2,true));
     if(e===223)for(let p=i;p+12<=i+n;p+=12)if(d.getUint16(p+4,true)===5&&d.getUint16(p+6,true)===0x4000)tempoRec=true;
-    if(e===28&&n===1)demo=b[i]===0;
+    if(e===28&&n===1){trialFlagByte=b[i];trialFlagOffset=i;demo=trialFlagByte===0;}
     if(e===64)chan=d.getUint16(i,true);
-    if(e===64&&demo&&chan>=1000)throw Error(TRIAL_MSG);
+    if(e===64&&demo&&chan>=1000)throw Error(TRIAL_MSG+" Diagnóstico FLP: versión="+versionText+"; evento 28="+trialFlagByte+" (offset "+trialFlagOffset+"); evento 64=canal "+chan+" (offset "+i+"); motivo del rechazo: indicador de prueba seguido de un canal >= 1000.");
     if(e===203&&chan!==null&&!names.has(chan))names.set(chan,new TextDecoder("utf-16le").decode(b.slice(i,i+n)).replace(/\0/g,""));
     if(e===156)tempo=d.getUint32(i,true)/1000;
     if(e===201&&chan!==null&&!plugins.has(chan))plugins.set(chan,new TextDecoder("utf-16le").decode(b.slice(i,i+n)).replace(/\0/g,""));
