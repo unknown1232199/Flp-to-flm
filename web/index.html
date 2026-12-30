@@ -836,7 +836,7 @@ async function convert(a,name,choices,opt){
   if(cut.missing.length)info.push(`NO SE PUDIERON CORTAR (faltan o no se pueden leer) (sus clips arrancan desde el principio): ${cut.missing.join(", ")}`);
   return{zip:cut.files.length?zip(cut.files):null,flm:buildFLM(name,a.tempo||140,tracks,cut.tracks),dwps:files,info:[...info,...a.warn].join("\n")};
 }
-function loadProjectSource(file){
+async function loadProjectSource(file){
   if(!/\.(zip|rar)$/i.test(file.name)){
     const bytes=new Uint8Array(await file.arrayBuffer());
     return{file,bytes,a:analyze(bytes),archiveAudio:new Map(),archiveName:null,projectName:(file.name||"proyecto.flp").replace(/\.flp$/i,"")};
