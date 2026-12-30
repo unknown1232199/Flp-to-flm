@@ -721,7 +721,7 @@ async function sliceAudio(audio,tempo,load){
   return{tracks,files:[...slices].map(([name,data])=>({name,data})),missing:[...missing]};
 }
 // lee WAV (PCM, float o con Ogg/MP3 adentro) y, si no, lo que entienda el navegador
-async let rx2ModulePromise=null;
+let rx2ModulePromise=null;
 async function decodeRx2(bytes){
   if(!rx2ModulePromise)rx2ModulePromise=import("./rx2-decoder.js").then(async m=>await m.default());
   const wasm=await rx2ModulePromise,input=wasm._malloc(bytes.length),outSize=wasm._malloc(4);
@@ -745,7 +745,7 @@ async function makeOriginalDwp(source,name,onProgress,rateDiv,sourceName=""){
     return await makeDwp(wavFile(chans,audio.sampleRate),name,onProgress,rateDiv);
   }
 }
-function decodeAudio(buf){
+async function decodeAudio(buf){
   const u=new Uint8Array(buf),v=new DataView(buf),tag=o=>String.fromCharCode(...u.subarray(o,o+4));
   const browser=b=>new OfflineAudioContext(2,1,44100).decodeAudioData(b);
   if(u.length>12&&tag(0)==="RIFF"&&tag(8)==="WAVE"){
