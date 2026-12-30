@@ -722,7 +722,7 @@ async function sliceAudio(audio,tempo,load){
 }
 // lee WAV (PCM, float o con Ogg/MP3 adentro) y, si no, lo que entienda el navegador
 async let rx2ModulePromise=null;
-function decodeRx2(bytes){
+async function decodeRx2(bytes){
   if(!rx2ModulePromise)rx2ModulePromise=import("./rx2-decoder.js").then(async m=>await m.default());
   const wasm=await rx2ModulePromise,input=wasm._malloc(bytes.length),outSize=wasm._malloc(4);
   let out=0;
@@ -735,7 +735,7 @@ function decodeRx2(bytes){
     return wasm.HEAPU8.slice(out,out+size);
   }finally{if(out)wasm._free(out);wasm._free(input);wasm._free(outSize)}
 }
-function makeOriginalDwp(source,name,onProgress,rateDiv,sourceName=""){
+async function makeOriginalDwp(source,name,onProgress,rateDiv,sourceName=""){
   const raw=new Uint8Array(await source.arrayBuffer());
   const bytes=/\.rx2$/i.test(sourceName||source.name||"")?await decodeRx2(raw):raw;
   try{return await makeDwp(bytes,name,onProgress,rateDiv)}catch(originalError){
